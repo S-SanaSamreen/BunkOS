@@ -23,6 +23,13 @@ from app.domains.platform.models import (
     SessionRecord,
     SessionStatus,
 )
+from app.domains.master_data.models import (
+    UnitOfMeasure,
+    Product,
+    ProductGrade,
+    ProductCategory,
+    UoMDimension,
+)
 
 __all__ = [
     "RLSTestEntity",
@@ -46,4 +53,9 @@ __all__ = [
     "RoleAssignment",
     "SessionRecord",
     "SessionStatus",
+    "UnitOfMeasure",
+    "Product",
+    "ProductGrade",
+    "ProductCategory",
+    "UoMDimension",
 ]
