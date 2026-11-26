@@ -39,6 +39,14 @@ from app.domains.ledgers.models import (
     JournalStatus,
     EntryType,
 )
+from app.domains.workflow.models import (
+    WorkflowDefinition,
+    WorkflowState,
+    WorkflowTransition,
+    ApprovalRule,
+    WorkflowInstance,
+    WorkflowHistory,
+)
 
 __all__ = [
     "RLSTestEntity",
@@ -74,4 +82,10 @@ __all__ = [
     "InventoryEventType",
     "JournalStatus",
     "EntryType",
+    "WorkflowDefinition",
+    "WorkflowState",
+    "WorkflowTransition",
+    "ApprovalRule",
+    "WorkflowInstance",
+    "WorkflowHistory",
 ]
