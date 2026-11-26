@@ -14,6 +14,12 @@ class Settings(BaseSettings):
     DEFAULT_CURRENCY: str = "INR"
     DEFAULT_TIMEZONE: str = "Asia/Kolkata"
 
+    # Security & Authentication
+    SECRET_KEY: str = "bunkos_super_secret_dev_key_must_override_in_production_32_chars_min"
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+
     # Database configuration
     POSTGRES_SERVER: str = "localhost"
     POSTGRES_PORT: int = 5432

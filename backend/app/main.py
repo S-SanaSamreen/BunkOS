@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from app.core.config import settings
+from app.domains.platform.auth_router import router as auth_router, test_router
 
 
 class HealthResponse(BaseModel):
@@ -31,6 +32,10 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    # Include platform auth and test routers
+    app.include_router(auth_router, prefix=settings.API_V1_STR)
+    app.include_router(test_router, prefix=settings.API_V1_STR)
 
     @app.get(f"{settings.API_V1_STR}/health", response_model=HealthResponse, tags=["Health"])
     async def health_check() -> HealthResponse:

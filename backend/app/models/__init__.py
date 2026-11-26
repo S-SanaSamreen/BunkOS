@@ -15,6 +15,13 @@ from app.domains.platform.models import (
     NodeType,
     RelationshipType,
     RelationshipStatus,
+    User,
+    Permission,
+    Role,
+    RolePermission,
+    RoleAssignment,
+    SessionRecord,
+    SessionStatus,
 )
 
 __all__ = [
@@ -32,4 +39,11 @@ __all__ = [
     "NodeType",
     "RelationshipType",
     "RelationshipStatus",
+    "User",
+    "Permission",
+    "Role",
+    "RolePermission",
+    "RoleAssignment",
+    "SessionRecord",
+    "SessionStatus",
 ]
