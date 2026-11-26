@@ -1,0 +1,48 @@
+"""BunkOS FastAPI application factory and routes."""
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+
+from app.core.config import settings
+
+
+class HealthResponse(BaseModel):
+    status: str
+    project: str
+    version: str
+    environment: str
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(
+        title=settings.PROJECT_NAME,
+        version=settings.VERSION,
+        openapi_url=f"{settings.API_V1_STR}/openapi.json",
+        docs_url=f"{settings.API_V1_STR}/docs",
+        redoc_url=f"{settings.API_V1_STR}/redoc",
+    )
+
+    # CORS configuration
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.get(f"{settings.API_V1_STR}/health", response_model=HealthResponse, tags=["Health"])
+    async def health_check() -> HealthResponse:
+        """Health check endpoint for container probes and monitoring."""
+        return HealthResponse(
+            status="ok",
+            project=settings.PROJECT_NAME,
+            version=settings.VERSION,
+            environment=settings.ENVIRONMENT,
+        )
+
+    return app
+
+
+app = create_app()
