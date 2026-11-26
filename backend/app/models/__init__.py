@@ -47,6 +47,12 @@ from app.domains.workflow.models import (
     WorkflowInstance,
     WorkflowHistory,
 )
+from app.domains.audit.models import (
+    AuditEvent,
+    AuditSeverity,
+    Document,
+    DocumentStatus,
+)
 
 __all__ = [
     "RLSTestEntity",
@@ -88,4 +94,8 @@ __all__ = [
     "ApprovalRule",
     "WorkflowInstance",
     "WorkflowHistory",
+    "AuditEvent",
+    "AuditSeverity",
+    "Document",
+    "DocumentStatus",
 ]
