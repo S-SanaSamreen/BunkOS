@@ -30,6 +30,15 @@ from app.domains.master_data.models import (
     ProductCategory,
     UoMDimension,
 )
+from app.domains.ledgers.models import (
+    InventoryLedger,
+    CustodyTransfer,
+    FinancialJournal,
+    FinancialJournalLine,
+    InventoryEventType,
+    JournalStatus,
+    EntryType,
+)
 
 __all__ = [
     "RLSTestEntity",
@@ -58,4 +67,11 @@ __all__ = [
     "ProductGrade",
     "ProductCategory",
     "UoMDimension",
+    "InventoryLedger",
+    "CustodyTransfer",
+    "FinancialJournal",
+    "FinancialJournalLine",
+    "InventoryEventType",
+    "JournalStatus",
+    "EntryType",
 ]
