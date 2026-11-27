@@ -12,6 +12,8 @@ from app.domains.net.router import router as net_router
 from app.domains.prc.router import router as prc_router
 from app.domains.ind.router import router as ind_router
 from app.domains.fin.router import router as fin_router
+from app.domains.com.router import router as com_router
+from app.domains.enterprise.router import router as enterprise_router
 
 
 class HealthResponse(BaseModel):
@@ -48,6 +50,8 @@ def create_app() -> FastAPI:
     app.include_router(prc_router, prefix=settings.API_V1_STR)
     app.include_router(ind_router, prefix=settings.API_V1_STR)
     app.include_router(fin_router, prefix=settings.API_V1_STR)
+    app.include_router(com_router, prefix=settings.API_V1_STR)
+    app.include_router(enterprise_router, prefix=settings.API_V1_STR)
 
     @app.get(f"{settings.API_V1_STR}/health", response_model=HealthResponse, tags=["Health"])
     async def health_check() -> HealthResponse:

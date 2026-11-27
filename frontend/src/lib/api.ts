@@ -379,6 +379,66 @@ export const api = {
         token,
       }),
   },
+
+  // ── Phase 3: Enterprise & Commercial Operations ──────────────────
+
+  enterprise: {
+    summary: (token: string) =>
+      request<EnterpriseSummaryResponse>("/enterprise/summary", { token }),
+    nodes: (token: string) =>
+      request<NodeSummaryResponse[]>("/enterprise/nodes", { token }),
+  },
+
+  commercialOps: {
+    listAccounts: (token: string) =>
+      request<B2BAccountResponse[]>("/commercial-ops/accounts", { token }),
+    createAccount: (token: string, body: { account_code: string; company_name: string; credit_limit: number; tax_id?: string }) =>
+      request<B2BAccountResponse>("/commercial-ops/accounts", {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+    listVehicles: (token: string, account_id?: string) =>
+      request<FleetVehicleResponse[]>(`/commercial-ops/vehicles${account_id ? `?account_id=${account_id}` : ""}`, { token }),
+    registerVehicle: (token: string, body: { account_id: string; registration_number: string; vehicle_type: string; monthly_limit_litres: number }) =>
+      request<FleetVehicleResponse>("/commercial-ops/vehicles", {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+    listCards: (token: string, account_id?: string) =>
+      request<FuelCardResponse[]>(`/commercial-ops/cards${account_id ? `?account_id=${account_id}` : ""}`, { token }),
+    issueCard: (token: string, body: { account_id: string; card_number: string; vehicle_id?: string; daily_limit_amount: number }) =>
+      request<FuelCardResponse>("/commercial-ops/cards", {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+    updateCardStatus: (token: string, card_id: string, status: "ACTIVE" | "BLOCKED") =>
+      request<FuelCardResponse>(`/commercial-ops/cards/${card_id}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+        token,
+      }),
+    listContracts: (token: string) =>
+      request<BulkSupplyContractResponse[]>("/commercial-ops/contracts", { token }),
+    listAuthorizations: (token: string, account_id?: string) =>
+      request<FleetDispenseAuthResponse[]>(`/commercial-ops/authorizations${account_id ? `?account_id=${account_id}` : ""}`, { token }),
+    authorizeDispense: (token: string, body: { account_id: string; node_id: string; product_id: string; quantity_litres: number; unit_price: number; vehicle_id?: string; card_id?: string }) =>
+      request<FleetDispenseAuthResponse>("/commercial-ops/authorizations", {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+    getLedger: (token: string, account_id: string) =>
+      request<B2BLedgerEntryResponse[]>(`/commercial-ops/ledger/${account_id}`, { token }),
+    recordPayment: (token: string, body: { account_id: string; amount: number; reference_number: string }) =>
+      request<B2BLedgerEntryResponse>("/commercial-ops/payments", {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+  },
 };
 
 // ── Station Types ──────────────────────────────────────────────────
@@ -914,4 +974,89 @@ export interface CommercialPaymentResponse {
   payment_method: string;
   amount: string;
   reference_number?: string;
+}
+
+// ── Phase 3: Enterprise & Commercial Types ─────────────────────────
+
+export interface EnterpriseSummaryResponse {
+  business_units: number;
+  legal_entities: number;
+  regions: number;
+  active_nodes: number;
+  partner_relationships: number;
+}
+
+export interface NodeSummaryResponse {
+  id: string;
+  name: string;
+  code: string;
+  node_type: string;
+}
+
+export interface B2BAccountResponse {
+  id: string;
+  account_code: string;
+  company_name: string;
+  tax_id?: string;
+  credit_limit: string;
+  current_balance: string;
+  billing_cycle_days: number;
+  status: string;
+}
+
+export interface FleetVehicleResponse {
+  id: string;
+  account_id: string;
+  registration_number: string;
+  vehicle_type: string;
+  allowed_product_codes: string[];
+  monthly_limit_litres: string;
+  status: string;
+}
+
+export interface FuelCardResponse {
+  id: string;
+  account_id: string;
+  vehicle_id?: string;
+  card_number: string;
+  daily_limit_amount: string;
+  status: string;
+}
+
+export interface BulkSupplyContractResponse {
+  id: string;
+  account_id: string;
+  product_id: string;
+  contract_number: string;
+  committed_volume_kl: string;
+  contracted_rate_per_litre: string;
+  valid_from: string;
+  valid_to?: string;
+  status: string;
+}
+
+export interface FleetDispenseAuthResponse {
+  id: string;
+  auth_code: string;
+  account_id: string;
+  vehicle_id?: string;
+  card_id?: string;
+  quantity_litres: string;
+  unit_price: string;
+  total_amount: string;
+  status: string;
+  created_at: string;
+}
+
+export interface B2BLedgerEntryResponse {
+  id: string;
+  account_id: string;
+  entry_date: string;
+  entry_type: string;
+  document_number: string;
+  debit_amount: string;
+  credit_amount: string;
+  running_balance: string;
+  description?: string;
+  created_at: string;
 }
