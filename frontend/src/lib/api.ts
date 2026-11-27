@@ -271,6 +271,12 @@ export const api = {
       request<PlatformStatsResponse>("/platform/stats", { token }),
     tenants: (token: string) =>
       request<TenantSummaryResponse[]>("/platform/tenants", { token }),
+    createTenant: (token: string, body: { name: string; slug: string; tenant_type: string }) =>
+      request<TenantSummaryResponse>("/platform/tenants", {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
   },
 
   // ── Phase 2: Distribution Network ────────────────────────────────
@@ -294,6 +300,22 @@ export const api = {
         `/network/bank-guarantees${partner_id ? `?partner_id=${partner_id}` : ""}`,
         { token },
       ),
+    registerBankGuarantee: (
+      token: string,
+      body: {
+        partner_id: string;
+        bg_number: string;
+        issuing_bank: string;
+        amount: number;
+        valid_from: string;
+        expiry_date: string;
+      },
+    ) =>
+      request<BankGuaranteeResponse>("/network/bank-guarantees", {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
   },
 
   pricing: {

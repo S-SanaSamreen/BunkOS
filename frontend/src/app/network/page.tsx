@@ -66,6 +66,21 @@ function NetworkDashboard() {
   const [ledger, setLedger] = useState<PartyLedgerEntryResponse[]>([]);
   const [runningBalance, setRunningBalance] = useState<string>("0.0000");
 
+  // Agreement form state
+  const [agrNum, setAgrNum] = useState("AGR-2026-02");
+  const [agrType, setAgrType] = useState<"DEALERSHIP" | "DISTRIBUTORSHIP" | "SUPPLY_CONTRACT">("DEALERSHIP");
+  const [agrTerms, setAgrTerms] = useState("Standard fuel supply contract with 15-day credit terms.");
+
+  // BG form state
+  const [bgNum, setBgNum] = useState("BG-ICICI-9001");
+  const [bgBank, setBgBank] = useState("ICICI Bank Ltd");
+  const [bgAmt, setBgAmt] = useState("1000000");
+
+  // Price build-up form state
+  const [baseRate, setBaseRate] = useState("62.00");
+  const [freightRate, setFreightRate] = useState("2.50");
+  const [marginRate, setMarginRate] = useState("3.20");
+
   // Price calculator state
   const [calcQty, setCalcQty] = useState<string>("12000");
   const [calcResult, setCalcResult] = useState<PriceCalculationResponse | null>(null);
@@ -73,6 +88,12 @@ function NetworkDashboard() {
   // Create indent state
   const [newIndentQty, setNewIndentQty] = useState<string>("10000");
   const [creatingIndent, setCreatingIndent] = useState(false);
+
+  // Payment form state
+  const [payInvId, setPayInvId] = useState<string>("");
+  const [payMethod, setPayMethod] = useState<"BANK_TRANSFER" | "UPI" | "CHEQUE" | "ADVANCE">("BANK_TRANSFER");
+  const [payAmount, setPayAmount] = useState<string>("250000");
+  const [payRef, setPayRef] = useState<string>("UTR-900100");
 
   const fetchAll = useCallback(async () => {
     if (!accessToken) {
@@ -125,6 +146,48 @@ function NetworkDashboard() {
     }
   }, [isAuthenticated, accessToken, fetchAll]);
 
+  const handleCreateAgreement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!accessToken) return;
+    try {
+      const today = new Date().toISOString().split("T")[0];
+      await api.network.createAgreement(accessToken, {
+        relationship_id: DEMO_PARTNER_ID,
+        agreement_number: agrNum,
+        agreement_type: agrType,
+        validity_start: today,
+        terms_and_conditions: agrTerms,
+      });
+      setActionMsg(`Agreement ${agrNum} created.`);
+      setAgrNum(`AGR-${Math.floor(1000 + Math.random() * 9000)}`);
+      await fetchAll();
+    } catch (err: any) {
+      setActionMsg(`Error: ${err.detail || err.message}`);
+    }
+  };
+
+  const handleRegisterBG = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!accessToken) return;
+    try {
+      const today = new Date().toISOString().split("T")[0];
+      const nextYear = new Date(Date.now() + 365 * 86400000).toISOString().split("T")[0];
+      await api.network.registerBankGuarantee(accessToken, {
+        partner_id: DEMO_PARTNER_ID,
+        bg_number: bgNum,
+        issuing_bank: bgBank,
+        amount: Number(bgAmt) || 500000,
+        valid_from: today,
+        expiry_date: nextYear,
+      });
+      setActionMsg(`Bank Guarantee ${bgNum} registered.`);
+      setBgNum(`BG-ICICI-${Math.floor(1000 + Math.random() * 9000)}`);
+      await fetchAll();
+    } catch (err: any) {
+      setActionMsg(`Error: ${err.detail || err.message}`);
+    }
+  };
+
   const handleTransitionIndent = async (indentId: string, nextStatus: string) => {
     if (!accessToken) return;
     try {
@@ -133,6 +196,17 @@ function NetworkDashboard() {
       await fetchAll();
     } catch (err: any) {
       setActionMsg(`Error: ${err.detail || err.message}`);
+    }
+  };
+
+  const handleGenerateInvoice = async (indentId: string, partnerId?: string) => {
+    if (!accessToken) return;
+    try {
+      const inv = await api.commercial.generateInvoice(accessToken, indentId, partnerId || DEMO_PARTNER_ID, 15);
+      setActionMsg(`Generated Commercial Invoice ${inv.invoice_number} and posted debit to Party Ledger.`);
+      await fetchAll();
+    } catch (err: any) {
+      setActionMsg(`Invoice error: ${err.detail || err.message}`);
     }
   };
 
@@ -165,6 +239,24 @@ function NetworkDashboard() {
     }
   };
 
+  const handleCreatePriceBuildup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!accessToken) return;
+    try {
+      await api.pricing.createBuildup(accessToken, {
+        product_id: DEMO_HSD_ID,
+        location_node_id: DEMO_DEPOT_ID,
+        base_rate: Number(baseRate) || 60,
+        freight_rate: Number(freightRate) || 2,
+        dealer_margin: Number(marginRate) || 3,
+      });
+      setActionMsg("New HSD price build-up published.");
+      await fetchAll();
+    } catch (err: any) {
+      setActionMsg(`Error: ${err.detail || err.message}`);
+    }
+  };
+
   const handleCalculatePrice = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!accessToken) return;
@@ -178,6 +270,25 @@ function NetworkDashboard() {
       setCalcResult(res);
     } catch (err: any) {
       setActionMsg(`Pricing error: ${err.detail || err.message}`);
+    }
+  };
+
+  const handleRecordPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!accessToken) return;
+    try {
+      const pay = await api.commercial.recordPayment(accessToken, {
+        partner_id: DEMO_PARTNER_ID,
+        payment_method: payMethod,
+        amount: Number(payAmount) || 100000,
+        reference_number: payRef,
+        invoice_id: payInvId || undefined,
+      });
+      setActionMsg(`Payment ${pay.payment_number} recorded and credited to Party Ledger.`);
+      setPayRef(`UTR-${Math.floor(100000 + Math.random() * 900000)}`);
+      await fetchAll();
+    } catch (err: any) {
+      setActionMsg(`Payment error: ${err.detail || err.message}`);
     }
   };
 
@@ -238,34 +349,78 @@ function NetworkDashboard() {
       {/* Tab 1: Agreements & Credit */}
       {activeTab === "overview" && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <Card className="p-5">
-            <h3 className="mb-3 text-base font-semibold text-slate-900">Partner Agreements</h3>
-            <div className="flex flex-col gap-3">
-              {agreements.map((agr) => (
-                <div key={agr.id} className="rounded-lg border border-slate-200 p-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-sm font-semibold text-slate-900">
-                      {agr.agreement_number}
-                    </span>
-                    <Badge variant={agr.status === "ACTIVE" ? "success" : "default"}>
-                      {agr.status}
-                    </Badge>
+          <div className="flex flex-col gap-4">
+            <Card className="p-5">
+              <h3 className="mb-3 text-base font-semibold text-slate-900">New Partner Agreement</h3>
+              <form onSubmit={handleCreateAgreement} className="flex flex-col gap-3 text-sm">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600">Agreement #</label>
+                    <input
+                      type="text"
+                      required
+                      value={agrNum}
+                      onChange={(e) => setAgrNum(e.target.value)}
+                      className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 font-mono text-xs"
+                    />
                   </div>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Type: {agr.agreement_type} • Valid: {agr.validity_start} to {agr.validity_end ?? "Open"}
-                  </p>
-                  {agr.terms_and_conditions && (
-                    <p className="mt-2 text-xs text-slate-700">{agr.terms_and_conditions}</p>
-                  )}
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600">Type</label>
+                    <select
+                      value={agrType}
+                      onChange={(e) => setAgrType(e.target.value as any)}
+                      className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                    >
+                      <option value="DEALERSHIP">DEALERSHIP</option>
+                      <option value="DISTRIBUTORSHIP">DISTRIBUTORSHIP</option>
+                      <option value="SUPPLY_CONTRACT">SUPPLY_CONTRACT</option>
+                    </select>
+                  </div>
                 </div>
-              ))}
-              {agreements.length === 0 && (
-                <p className="text-sm text-slate-500">No partner agreements found.</p>
-              )}
-            </div>
-          </Card>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600">Terms & Conditions</label>
+                  <input
+                    type="text"
+                    value={agrTerms}
+                    onChange={(e) => setAgrTerms(e.target.value)}
+                    className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="self-start rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+                >
+                  + Create Agreement
+                </button>
+              </form>
+            </Card>
 
-          <div className="flex flex-col gap-6">
+            <Card className="p-5">
+              <h3 className="mb-3 text-base font-semibold text-slate-900">Partner Agreements</h3>
+              <div className="flex flex-col gap-3">
+                {agreements.map((agr) => (
+                  <div key={agr.id} className="rounded-lg border border-slate-200 p-3">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-sm font-semibold text-slate-900">
+                        {agr.agreement_number}
+                      </span>
+                      <Badge variant={agr.status === "ACTIVE" ? "success" : "default"}>
+                        {agr.status}
+                      </Badge>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Type: {agr.agreement_type} • Valid: {agr.validity_start} to {agr.validity_end ?? "Open"}
+                    </p>
+                    {agr.terms_and_conditions && (
+                      <p className="mt-2 text-xs text-slate-700">{agr.terms_and_conditions}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
+
+          <div className="flex flex-col gap-4">
             <Card className="p-5">
               <h3 className="mb-3 text-base font-semibold text-slate-900">Partner Credit Profile</h3>
               {creditProfile ? (
@@ -302,6 +457,45 @@ function NetworkDashboard() {
 
             <Card className="p-5">
               <h3 className="mb-3 text-base font-semibold text-slate-900">Bank Guarantees</h3>
+              <form onSubmit={handleRegisterBG} className="mb-4 flex flex-wrap items-end gap-2 border-b border-slate-100 pb-4">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600">BG #</label>
+                  <input
+                    type="text"
+                    required
+                    value={bgNum}
+                    onChange={(e) => setBgNum(e.target.value)}
+                    className="mt-1 w-28 rounded border border-slate-300 px-2 py-1 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600">Bank</label>
+                  <input
+                    type="text"
+                    required
+                    value={bgBank}
+                    onChange={(e) => setBgBank(e.target.value)}
+                    className="mt-1 w-32 rounded border border-slate-300 px-2 py-1 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600">Amount (₹)</label>
+                  <input
+                    type="number"
+                    required
+                    value={bgAmt}
+                    onChange={(e) => setBgAmt(e.target.value)}
+                    className="mt-1 w-28 rounded border border-slate-300 px-2 py-1 text-xs"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="rounded bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-700"
+                >
+                  + Add BG
+                </button>
+              </form>
+
               {guarantees.map((bg) => (
                 <div key={bg.id} className="flex items-center justify-between border-b border-slate-100 py-2 last:border-0">
                   <div>
@@ -365,6 +559,7 @@ function NetworkDashboard() {
                 <tbody className="divide-y divide-slate-100">
                   {indents.map((ind) => {
                     const nextAction = NEXT_INDENT_STATUS[ind.status];
+                    const hasInvoice = invoices.some((inv) => inv.indent_id === ind.id);
                     return (
                       <tr key={ind.id} className="hover:bg-slate-50">
                         <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-900">
@@ -398,8 +593,17 @@ function NetworkDashboard() {
                             >
                               {nextAction.label} →
                             </button>
+                          ) : ind.status === "DISPATCH_ORDER" && !hasInvoice ? (
+                            <button
+                              onClick={() => handleGenerateInvoice(ind.id, ind.partner_id)}
+                              className="rounded bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-700"
+                            >
+                              Generate Invoice →
+                            </button>
                           ) : (
-                            <span className="text-xs text-slate-400">Ready for Logistics</span>
+                            <span className="text-xs text-slate-400">
+                              {hasInvoice ? "Invoiced" : "Ready for Logistics"}
+                            </span>
                           )}
                         </td>
                       </tr>
@@ -416,7 +620,49 @@ function NetworkDashboard() {
       {activeTab === "pricing" && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Card className="p-5">
-            <h3 className="mb-3 text-base font-semibold text-slate-900">Price Build-Ups</h3>
+            <h3 className="mb-3 text-base font-semibold text-slate-900">Publish New Price Build-Up (HSD)</h3>
+            <form onSubmit={handleCreatePriceBuildup} className="mb-5 grid grid-cols-3 gap-3 border-b border-slate-100 pb-5 text-xs">
+              <div>
+                <label className="block font-medium text-slate-600">Base Rate (₹/L)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={baseRate}
+                  onChange={(e) => setBaseRate(e.target.value)}
+                  className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block font-medium text-slate-600">Freight (₹/L)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={freightRate}
+                  onChange={(e) => setFreightRate(e.target.value)}
+                  className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block font-medium text-slate-600">Margin (₹/L)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={marginRate}
+                  onChange={(e) => setMarginRate(e.target.value)}
+                  className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+                />
+              </div>
+              <div className="col-span-3">
+                <button
+                  type="submit"
+                  className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+                >
+                  + Publish Price Revision
+                </button>
+              </div>
+            </form>
+
+            <h3 className="mb-3 text-base font-semibold text-slate-900">Active Price Build-Ups</h3>
             <div className="flex flex-col gap-3">
               {buildups.map((pb) => (
                 <div key={pb.id} className="rounded-lg border border-slate-200 p-3 text-sm">
@@ -497,6 +743,69 @@ function NetworkDashboard() {
       {/* Tab 4: Party Ledger & Invoices */}
       {activeTab === "ledger" && (
         <div className="flex flex-col gap-6">
+          <Card className="p-4">
+            <h3 className="mb-3 text-sm font-semibold text-slate-900">Record Commercial Payment Settlement</h3>
+            <form onSubmit={handleRecordPayment} className="flex flex-wrap items-end gap-3 text-sm">
+              <div>
+                <label className="block text-xs font-medium text-slate-600">Target Invoice (Optional)</label>
+                <select
+                  value={payInvId}
+                  onChange={(e) => setPayInvId(e.target.value)}
+                  className="mt-1 rounded-md border border-slate-300 px-3 py-1.5 text-xs"
+                >
+                  <option value="">-- On-Account / General Credit --</option>
+                  {invoices
+                    .filter((i) => i.status !== "PAID")
+                    .map((i) => (
+                      <option key={i.id} value={i.id}>
+                        {i.invoice_number} (Due: ₹{(Number(i.total_amount) - Number(i.paid_amount)).toLocaleString("en-IN")})
+                      </option>
+                    ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600">Method</label>
+                <select
+                  value={payMethod}
+                  onChange={(e) => setPayMethod(e.target.value as any)}
+                  className="mt-1 rounded-md border border-slate-300 px-3 py-1.5 text-xs"
+                >
+                  <option value="BANK_TRANSFER">BANK_TRANSFER</option>
+                  <option value="UPI">UPI</option>
+                  <option value="CHEQUE">CHEQUE</option>
+                  <option value="ADVANCE">ADVANCE</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600">Amount (₹)</label>
+                <input
+                  type="number"
+                  min={1}
+                  required
+                  value={payAmount}
+                  onChange={(e) => setPayAmount(e.target.value)}
+                  className="mt-1 w-32 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600">Reference #</label>
+                <input
+                  type="text"
+                  required
+                  value={payRef}
+                  onChange={(e) => setPayRef(e.target.value)}
+                  className="mt-1 w-36 rounded-md border border-slate-300 px-3 py-1.5 font-mono text-xs"
+                />
+              </div>
+              <button
+                type="submit"
+                className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+              >
+                + Record Payment
+              </button>
+            </form>
+          </Card>
+
           <Card className="overflow-hidden">
             <div className="border-b border-slate-200 px-4 py-3">
               <h3 className="text-sm font-semibold text-slate-900">Commercial Invoices</h3>

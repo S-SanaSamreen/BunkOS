@@ -2,14 +2,20 @@
 import uuid
 from typing import Annotated, List
 from pydantic import BaseModel, ConfigDict
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select, func
 
 from app.core.database import tenant_session, migrator_engine
 from app.core.dependencies import TupleSessionContext, require_permission
-from app.domains.platform.models import Tenant, SessionRecord, SessionStatus
+from app.domains.platform.models import Tenant, TenantType, TenantStatus, SessionRecord, SessionStatus
 
 router = APIRouter(prefix="/platform", tags=["Platform Control"])
+
+
+class TenantCreateRequest(BaseModel):
+    name: str
+    slug: str
+    tenant_type: TenantType = TenantType.DEALER
 
 
 class TenantSummaryResponse(BaseModel):
@@ -64,3 +70,23 @@ async def list_tenants(
     async with session_factory() as session:
         res = await session.execute(select(Tenant).order_by(Tenant.name))
         return list(res.scalars().all())
+
+
+@router.post("/tenants", response_model=TenantSummaryResponse, status_code=201)
+async def create_tenant(
+    body: TenantCreateRequest,
+    ctx: Annotated[TupleSessionContext, Depends(require_permission("platform:admin"))],
+):
+    """Provision a new tenant in the platform control plane."""
+    new_tenant_id = uuid.uuid4()
+    async with tenant_session(new_tenant_id) as session:
+        tenant = Tenant(
+            id=new_tenant_id,
+            name=body.name,
+            slug=body.slug.lower().strip(),
+            tenant_type=body.tenant_type,
+            status=TenantStatus.ACTIVE,
+        )
+        session.add(tenant)
+        await session.flush()
+        return tenant
