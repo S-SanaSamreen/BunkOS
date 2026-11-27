@@ -1,19 +1,18 @@
-"""Service layer for Supply & Logistics (Phase 4).
+"""Service layer for Supply & Logistics (Phase 4).
 
-All functions receive a SQLAlchemy `Session` and the tenant_id of the
-current user (extracted from the RBAC token). They perform the necessary
-CRUD operations, enforce row‑level security via the `tenant_id` filter, and
-raise `ValueError` with clear messages for the router to translate into HTTP
-errors.
+All functions receive an `AsyncSession` and the tenant_id of the
+current user. They perform the necessary database operations, enforce
+row-level security, and raise ValueError with clear messages.
 """
 
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
-from typing import List
+from datetime import datetime, timezone
+from typing import List, Tuple
 
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domains.log.models import (
     TerminalLoading,
@@ -26,7 +25,6 @@ from app.domains.log.models import (
 )
 from app.domains.log.schemas import (
     TerminalLoadingCreate,
-    LoadingStatusUpdate,
     TripOrderCreate,
     TripDispatchUpdate,
     TripStatusUpdate,
@@ -34,39 +32,38 @@ from app.domains.log.schemas import (
     TransitLossUpdate,
 )
 
-# ---------------------------------------------------------------------------
-# Helper utilities
-# ---------------------------------------------------------------------------
 
 def _ensure_tenant(obj, tenant_id: uuid.UUID):
-    """Guard that the object's tenant matches the caller's tenant.
-
-    Raises:
-        ValueError: if the tenant does not match.
-    """
+    """Guard that the object's tenant matches the caller's tenant."""
     if obj.tenant_id != tenant_id:
         raise ValueError("Object does not belong to the current tenant")
+
 
 # ---------------------------------------------------------------------------
 # Terminal Loading operations
 # ---------------------------------------------------------------------------
 
-def list_loadings(db: Session, tenant_id: uuid.UUID) -> List[TerminalLoading]:
-    return db.query(TerminalLoading).filter(TerminalLoading.tenant_id == tenant_id).all()
+async def list_loadings(db: AsyncSession, tenant_id: uuid.UUID) -> List[TerminalLoading]:
+    res = await db.execute(
+        select(TerminalLoading)
+        .where(TerminalLoading.tenant_id == tenant_id)
+        .order_by(TerminalLoading.created_at.desc())
+    )
+    return list(res.scalars().all())
 
 
-def create_loading(
-    db: Session,
+async def create_loading(
+    db: AsyncSession,
     tenant_id: uuid.UUID,
     user_id: uuid.UUID,
     payload: TerminalLoadingCreate,
 ) -> TerminalLoading:
-    # Ensure unique loading_number per tenant (the DB has a unique constraint).
     loading = TerminalLoading(
+        id=uuid.uuid4(),
         tenant_id=tenant_id,
         loading_number=payload.loading_number,
-        terminal_node_id=uuid.UUID(payload.terminal_node_id),
-        product_id=uuid.UUID(payload.product_id),
+        terminal_node_id=payload.terminal_node_id,
+        product_id=payload.product_id,
         loaded_qty_kl=payload.loaded_qty_kl,
         density_at_loading=payload.density_at_loading,
         vehicle_number=payload.vehicle_number,
@@ -76,67 +73,84 @@ def create_loading(
         seal_number=payload.seal_number,
         created_by=user_id,
         status=LoadingStatus.PENDING,
+        created_at=datetime.now(timezone.utc),
+        updated_at=datetime.now(timezone.utc),
     )
     db.add(loading)
-    db.flush()  # populate PK
+    await db.flush()
     return loading
 
 
-def update_loading_status(
-    db: Session,
+async def update_loading_status(
+    db: AsyncSession,
     tenant_id: uuid.UUID,
     loading_id: uuid.UUID,
     status_val: LoadingStatus,
 ) -> TerminalLoading:
-    loading = db.get(TerminalLoading, loading_id)
+    loading = await db.get(TerminalLoading, loading_id)
     if not loading:
         raise ValueError("Loading record not found")
     _ensure_tenant(loading, tenant_id)
     loading.status = status_val
-    db.flush()
+    loading.updated_at = datetime.now(timezone.utc)
+    await db.flush()
     return loading
+
 
 # ---------------------------------------------------------------------------
 # Trip Order operations
 # ---------------------------------------------------------------------------
 
-def list_trips(db: Session, tenant_id: uuid.UUID) -> List[TankerTripOrder]:
-    return db.query(TankerTripOrder).filter(TankerTripOrder.tenant_id == tenant_id).all()
+async def list_trips(db: AsyncSession, tenant_id: uuid.UUID) -> List[TankerTripOrder]:
+    res = await db.execute(
+        select(TankerTripOrder)
+        .where(TankerTripOrder.tenant_id == tenant_id)
+        .order_by(TankerTripOrder.created_at.desc())
+    )
+    return list(res.scalars().all())
 
 
-def create_trip(db: Session, tenant_id: uuid.UUID, payload: TripOrderCreate) -> TankerTripOrder:
-    # Verify referenced loading exists and belongs to tenant
-    loading = db.get(TerminalLoading, uuid.UUID(payload.loading_id))
+async def create_trip(
+    db: AsyncSession,
+    tenant_id: uuid.UUID,
+    payload: TripOrderCreate,
+) -> TankerTripOrder:
+    loading = await db.get(TerminalLoading, payload.loading_id)
     if not loading:
         raise ValueError("Referenced loading not found")
     _ensure_tenant(loading, tenant_id)
+
     trip = TankerTripOrder(
+        id=uuid.uuid4(),
         tenant_id=tenant_id,
         trip_number=payload.trip_number,
         loading_id=loading.id,
-        destination_node_id=uuid.UUID(payload.destination_node_id),
+        destination_node_id=payload.destination_node_id,
         planned_qty_kl=payload.planned_qty_kl,
         origin_location=payload.origin_location,
         destination_location=payload.destination_location,
         estimated_arrival=payload.estimated_arrival,
         status=TripStatus.PLANNED,
+        created_at=datetime.now(timezone.utc),
+        updated_at=datetime.now(timezone.utc),
     )
     db.add(trip)
-    db.flush()
+    await db.flush()
     return trip
 
 
-def dispatch_trip(
-    db: Session,
+async def dispatch_trip(
+    db: AsyncSession,
     tenant_id: uuid.UUID,
     trip_id: uuid.UUID,
     dispatcher_id: uuid.UUID,
     payload: TripDispatchUpdate,
 ) -> TankerTripOrder:
-    trip = db.get(TankerTripOrder, trip_id)
+    trip = await db.get(TankerTripOrder, trip_id)
     if not trip:
         raise ValueError("Trip not found")
     _ensure_tenant(trip, tenant_id)
+
     if payload.dispatched_qty_kl is not None:
         trip.dispatched_qty_kl = payload.dispatched_qty_kl
     if payload.actual_departure is not None:
@@ -145,113 +159,127 @@ def dispatch_trip(
         trip.dispatch_notes = payload.dispatch_notes
     trip.dispatcher_id = dispatcher_id
     trip.status = TripStatus.DISPATCHED
-    db.flush()
+    trip.updated_at = datetime.now(timezone.utc)
+    await db.flush()
     return trip
 
 
-def update_trip_status(
-    db: Session,
+async def update_trip_status(
+    db: AsyncSession,
     tenant_id: uuid.UUID,
     trip_id: uuid.UUID,
     payload: TripStatusUpdate,
 ) -> TankerTripOrder:
-    trip = db.get(TankerTripOrder, trip_id)
+    trip = await db.get(TankerTripOrder, trip_id)
     if not trip:
         raise ValueError("Trip not found")
     _ensure_tenant(trip, tenant_id)
+
     trip.status = payload.status
     if payload.actual_arrival:
         trip.actual_arrival = payload.actual_arrival
-    db.flush()
+    trip.updated_at = datetime.now(timezone.utc)
+    await db.flush()
     return trip
 
+
 # ---------------------------------------------------------------------------
-# Custody Transfer operations
+# Custody Transfer & Transit Loss operations
 # ---------------------------------------------------------------------------
 
-def list_custody_records(db: Session, tenant_id: uuid.UUID) -> List[CustodyTransferRecord]:
-    return (
-        db.query(CustodyTransferRecord)
-        .filter(CustodyTransferRecord.tenant_id == tenant_id)
-        .all()
+async def list_custody_records(db: AsyncSession, tenant_id: uuid.UUID) -> List[CustodyTransferRecord]:
+    res = await db.execute(
+        select(CustodyTransferRecord)
+        .where(CustodyTransferRecord.tenant_id == tenant_id)
+        .order_by(CustodyTransferRecord.created_at.desc())
     )
+    return list(res.scalars().all())
 
 
-def create_custody_transfer(
-    db: Session,
+async def create_custody_transfer(
+    db: AsyncSession,
     tenant_id: uuid.UUID,
     payload: CustodyTransferCreate,
-) -> tuple[CustodyTransferRecord, bool]:
-    # Verify the trip belongs to tenant
-    trip = db.get(TankerTripOrder, uuid.UUID(payload.trip_id))
+) -> Tuple[CustodyTransferRecord, bool]:
+    trip = await db.get(TankerTripOrder, payload.trip_id)
     if not trip:
         raise ValueError("Trip not found")
     _ensure_tenant(trip, tenant_id)
+
+    record_id = uuid.uuid4()
     record = CustodyTransferRecord(
+        id=record_id,
         tenant_id=tenant_id,
         transfer_number=payload.transfer_number,
         trip_id=trip.id,
-        receiving_node_id=uuid.UUID(payload.receiving_node_id),
+        receiving_node_id=payload.receiving_node_id,
         received_qty_kl=payload.received_qty_kl,
         density_at_receipt=payload.density_at_receipt,
         temperature_celsius=payload.temperature_celsius,
         outcome=payload.outcome,
         rejection_reason=payload.rejection_reason,
-        received_by=uuid.UUID(payload.received_by),
+        received_by=payload.received_by,
         transfer_date=payload.transfer_date,
         seal_intact=payload.seal_intact,
+        created_at=datetime.now(timezone.utc),
     )
     db.add(record)
-    db.flush()
-    # No extra business rule for now – return False for "was existing" flag
+    await db.flush()
+
+    # Reconcile quantity loaded vs received and record TransitLossRecord (LOG-06)
+    loading = await db.get(TerminalLoading, trip.loading_id)
+    loaded_qty = float(trip.dispatched_qty_kl) if trip.dispatched_qty_kl else (float(loading.loaded_qty_kl) if loading else float(payload.received_qty_kl))
+    received_qty = float(payload.received_qty_kl)
+    loss_qty = max(0.0, round(loaded_qty - received_qty, 4))
+    loss_pct = round(((loaded_qty - received_qty) / loaded_qty) * 100, 4) if loaded_qty > 0 else 0.0
+    loss_pct_clamped = min(100.0, max(0.0, loss_pct))
+    allowable_pct = 0.5
+    is_excess = loss_pct > allowable_pct
+
+    transit_loss = TransitLossRecord(
+        id=uuid.uuid4(),
+        tenant_id=tenant_id,
+        custody_id=record.id,
+        loaded_qty_kl=loaded_qty,
+        received_qty_kl=received_qty,
+        loss_qty_kl=loss_qty,
+        loss_pct=loss_pct_clamped,
+        allowable_loss_pct=allowable_pct,
+        is_excess=is_excess,
+        investigation_notes=f"Excess transit loss: {loss_pct}% exceeds allowable {allowable_pct}% threshold." if is_excess else None,
+        created_at=datetime.now(timezone.utc),
+    )
+    db.add(transit_loss)
+
+    # Transition trip to DELIVERED
+    trip.status = TripStatus.DELIVERED
+    trip.actual_arrival = payload.transfer_date
+    trip.updated_at = datetime.now(timezone.utc)
+    await db.flush()
+
     return record, False
 
-# ---------------------------------------------------------------------------
-# Transit Loss operations
-# ---------------------------------------------------------------------------
 
-def list_transit_losses(db: Session, tenant_id: uuid.UUID) -> List[TransitLossRecord]:
-    return (
-        db.query(TransitLossRecord)
-        .filter(TransitLossRecord.tenant_id == tenant_id)
-        .all()
+async def list_transit_losses(db: AsyncSession, tenant_id: uuid.UUID) -> List[TransitLossRecord]:
+    res = await db.execute(
+        select(TransitLossRecord)
+        .where(TransitLossRecord.tenant_id == tenant_id)
+        .order_by(TransitLossRecord.created_at.desc())
     )
+    return list(res.scalars().all())
 
 
-def update_investigation_notes(
-    db: Session,
+async def update_investigation_notes(
+    db: AsyncSession,
     tenant_id: uuid.UUID,
     loss_id: uuid.UUID,
     payload: TransitLossUpdate,
 ) -> TransitLossRecord:
-    loss = db.get(TransitLossRecord, loss_id)
+    loss = await db.get(TransitLossRecord, loss_id)
     if not loss:
         raise ValueError("Transit loss record not found")
     _ensure_tenant(loss, tenant_id)
+
     loss.investigation_notes = payload.investigation_notes
-    db.flush()
+    await db.flush()
     return loss
-
-# ---------------------------------------------------------------------------
-# Additional helper – compute loss percentage on insert (used by the router if needed)
-# ---------------------------------------------------------------------------
-
-def _compute_loss_pct(loaded: float, received: float) -> float:
-    if loaded == 0:
-        return 0.0
-    return round(((loaded - received) / loaded) * 100, 4)
-
-"""Exported names for import convenience"""
-__all__ = [
-    "list_loadings",
-    "create_loading",
-    "update_loading_status",
-    "list_trips",
-    "create_trip",
-    "dispatch_trip",
-    "update_trip_status",
-    "list_custody_records",
-    "create_custody_transfer",
-    "list_transit_losses",
-    "update_investigation_notes",
-]

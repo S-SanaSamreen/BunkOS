@@ -69,6 +69,13 @@ ALL_PERMISSIONS = [
     # Customer Portal (/customer)
     ("customer:read", "View Customer Accounts", "customer"),
     ("customer:portal", "Access B2B Customer Portal", "customer"),
+
+    # Logistics (/logistics)
+    ("logistics:view", "View Logistics, Loadings and Trips", "logistics"),
+    ("logistics:manage", "Manage Terminal Loadings and Assets", "logistics"),
+    ("logistics:dispatch", "Dispatch Tanker Trips", "logistics"),
+    ("logistics:trip", "Update In-Transit Status", "logistics"),
+    ("logistics:receive", "Receive Custody at Station", "logistics"),
 ]
 
 USERS_CONFIG = [
@@ -78,6 +85,13 @@ USERS_CONFIG = [
         "role_code": "super_admin",
         "role_name": "Super Administrator (All Dashboards)",
         "perms": [p[0] for p in ALL_PERMISSIONS],
+    },
+    {
+        "email": "logistics@bunkos.demo",
+        "full_name": "Logistics Dispatcher",
+        "role_code": "logistics_dispatcher_demo",
+        "role_name": "Logistics & Fleet Dispatcher",
+        "perms": [p[0] for p in ALL_PERMISSIONS if p[0].startswith("logistics:")],
     },
     {
         "email": "station@bunkos.demo",

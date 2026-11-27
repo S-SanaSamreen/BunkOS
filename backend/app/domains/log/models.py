@@ -63,7 +63,6 @@ class TerminalLoading(Base):
     __tablename__ = "terminal_loadings"
     __table_args__ = (
         UniqueConstraint("loading_number", "tenant_id", name="uq_loading_number_tenant"),
-        {"schema": "public"},
     )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -99,7 +98,6 @@ class TankerTripOrder(Base):
     __tablename__ = "tanker_trip_orders"
     __table_args__ = (
         UniqueConstraint("trip_number", "tenant_id", name="uq_trip_number_tenant"),
-        {"schema": "public"},
     )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -138,7 +136,6 @@ class CustodyTransferRecord(Base):
     __tablename__ = "custody_transfer_records"
     __table_args__ = (
         UniqueConstraint("transfer_number", "tenant_id", name="uq_transfer_number_tenant"),
-        {"schema": "public"},
     )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -174,7 +171,6 @@ class TransitLossRecord(Base):
     __table_args__ = (
         UniqueConstraint("custody_id", name="uq_transit_loss_custody"),
         CheckConstraint("loss_pct >= 0 AND loss_pct <= 100", name="ck_loss_pct_range"),
-        {"schema": "public"},
     )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)

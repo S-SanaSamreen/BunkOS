@@ -35,6 +35,11 @@ class TupleSessionContext:
         self.session_id = session_id
         self.permissions = permissions
 
+    def __getitem__(self, key: str):
+        if hasattr(self, key):
+            return getattr(self, key)
+        raise KeyError(key)
+
 
 async def get_current_token_payload(
     credentials: Annotated[HTTPAuthorizationCredentials, Security(security_scheme)],

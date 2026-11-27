@@ -21,11 +21,11 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
     # Database configuration
-    POSTGRES_SERVER: str = "host.docker.internal"
-    POSTGRES_PORT: int = 5433
+    POSTGRES_SERVER: str = "localhost"
+    POSTGRES_PORT: int = 5432
     POSTGRES_DB: str = "bunkos_db"
     POSTGRES_USER: str = "bunkos_app"
-    POSTGRES_PASSWORD: str = "SANASAMREEN"
+    POSTGRES_PASSWORD: str = "app_dev_secret"
 
     # Schema migration user (for migrations / DDL only)
     MIGRATOR_USER: str = "bunkos_migrator"
@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     @property
     def database_url(self) -> str:
         return (
-            f"postgresql+asyncpg://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}@"
+            f"postgresql+psycopg://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}@"
             f"{self.POSTGRES_SERVER}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
         )
 
@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     def migrator_database_url(self) -> str:
         # Use the same host/port as the runtime DB; no SSL needed locally
         return (
-            f"postgresql+asyncpg://{self.MIGRATOR_USER}:{self.MIGRATOR_PASSWORD}@"
+            f"postgresql+psycopg://{self.MIGRATOR_USER}:{self.MIGRATOR_PASSWORD}@"
             f"{self.POSTGRES_SERVER}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
         )
 

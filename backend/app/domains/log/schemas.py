@@ -9,8 +9,9 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import List, Optional
+import uuid
 
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.domains.log.models import LoadingStatus, TripStatus, TransferOutcome
 
@@ -20,8 +21,8 @@ from app.domains.log.models import LoadingStatus, TripStatus, TransferOutcome
 
 class TerminalLoadingBase(BaseModel):
     loading_number: str = Field(..., max_length=50)
-    terminal_node_id: str
-    product_id: str
+    terminal_node_id: uuid.UUID
+    product_id: uuid.UUID
     loaded_qty_kl: float
     density_at_loading: Optional[float] = None
     vehicle_number: str
@@ -34,15 +35,14 @@ class TerminalLoadingCreate(TerminalLoadingBase):
     pass
 
 class TerminalLoadingRead(TerminalLoadingBase):
-    id: str
-    tenant_id: str
+    id: uuid.UUID
+    tenant_id: uuid.UUID
     status: LoadingStatus
-    created_by: str
-    created_at: datetime
-    updated_at: datetime
+    created_by: uuid.UUID
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
 
 # ---------------------------------------------------------------------------
 # Loading status update payload
@@ -57,8 +57,8 @@ class LoadingStatusUpdate(BaseModel):
 
 class TripOrderBase(BaseModel):
     trip_number: str = Field(..., max_length=50)
-    loading_id: str
-    destination_node_id: str
+    loading_id: uuid.UUID
+    destination_node_id: uuid.UUID
     planned_qty_kl: float
     origin_location: Optional[str] = None
     destination_location: Optional[str] = None
@@ -68,19 +68,18 @@ class TripOrderCreate(TripOrderBase):
     pass
 
 class TripOrderRead(TripOrderBase):
-    id: str
-    tenant_id: str
+    id: uuid.UUID
+    tenant_id: uuid.UUID
     dispatched_qty_kl: Optional[float] = None
     actual_departure: Optional[datetime] = None
     actual_arrival: Optional[datetime] = None
     status: TripStatus
-    dispatcher_id: Optional[str] = None
+    dispatcher_id: Optional[uuid.UUID] = None
     dispatch_notes: Optional[str] = None
-    created_at: datetime
-    updated_at: datetime
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
 
 # ---------------------------------------------------------------------------
 # Trip dispatch payload
@@ -90,7 +89,7 @@ class TripDispatchUpdate(BaseModel):
     dispatched_qty_kl: Optional[float] = None
     actual_departure: Optional[datetime] = None
     dispatch_notes: Optional[str] = None
-    dispatcher_id: Optional[str] = None
+    dispatcher_id: Optional[uuid.UUID] = None
 
 # ---------------------------------------------------------------------------
 # Trip status update payload
@@ -106,14 +105,14 @@ class TripStatusUpdate(BaseModel):
 
 class CustodyTransferBase(BaseModel):
     transfer_number: str = Field(..., max_length=50)
-    trip_id: str
-    receiving_node_id: str
+    trip_id: uuid.UUID
+    receiving_node_id: uuid.UUID
     received_qty_kl: float
     density_at_receipt: Optional[float] = None
     temperature_celsius: Optional[float] = None
     outcome: TransferOutcome = TransferOutcome.ACCEPTED
     rejection_reason: Optional[str] = None
-    received_by: str
+    received_by: uuid.UUID
     transfer_date: datetime
     seal_intact: bool = True
 
@@ -121,19 +120,18 @@ class CustodyTransferCreate(CustodyTransferBase):
     pass
 
 class CustodyTransferRead(CustodyTransferBase):
-    id: str
-    tenant_id: str
-    created_at: datetime
+    id: uuid.UUID
+    tenant_id: uuid.UUID
+    created_at: Optional[datetime] = None
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
 
 # ---------------------------------------------------------------------------
 # Transit Loss schemas
 # ---------------------------------------------------------------------------
 
 class TransitLossBase(BaseModel):
-    custody_id: str
+    custody_id: uuid.UUID
     loaded_qty_kl: float
     received_qty_kl: float
     loss_qty_kl: float
@@ -142,19 +140,12 @@ class TransitLossBase(BaseModel):
     is_excess: bool = False
 
 class TransitLossRead(TransitLossBase):
-    id: str
-    tenant_id: str
+    id: uuid.UUID
+    tenant_id: uuid.UUID
     investigation_notes: Optional[str] = None
-    created_at: datetime
+    created_at: Optional[datetime] = None
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
 
 class TransitLossUpdate(BaseModel):
     investigation_notes: str
-
-# ---------------------------------------------------------------------------
-# List response helpers (FastAPI automatically wraps List[Schema])
-# ---------------------------------------------------------------------------
-
-# No extra code needed – the router uses `List[Schema]` directly.

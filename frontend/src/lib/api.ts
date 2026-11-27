@@ -439,6 +439,58 @@ export const api = {
         token,
       }),
   },
+
+  logistics: {
+    listLoadings: (token: string) =>
+      request<TerminalLoadingResponse[]>("/logistics/loadings", { token }),
+    createLoading: (token: string, body: { loading_number: string; terminal_node_id: string; product_id: string; loaded_qty_kl: number; density_at_loading?: number; vehicle_number: string; driver_name: string; driver_license?: string; loading_date: string; seal_number?: string }) =>
+      request<TerminalLoadingResponse>("/logistics/loadings", {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+    updateLoadingStatus: (token: string, loadingId: string, statusVal: string) =>
+      request<TerminalLoadingResponse>(`/logistics/loadings/${loadingId}/status?status_val=${statusVal}`, {
+        method: "PATCH",
+        token,
+      }),
+    listTrips: (token: string) =>
+      request<TankerTripOrderResponse[]>("/logistics/trips", { token }),
+    createTrip: (token: string, body: { trip_number: string; loading_id: string; destination_node_id: string; planned_qty_kl: number; origin_location?: string; destination_location?: string; estimated_arrival?: string }) =>
+      request<TankerTripOrderResponse>("/logistics/trips", {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+    dispatchTrip: (token: string, tripId: string, body: { dispatched_qty_kl?: number; actual_departure?: string; dispatch_notes?: string }) =>
+      request<TankerTripOrderResponse>(`/logistics/trips/${tripId}/dispatch`, {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+    updateTripStatus: (token: string, tripId: string, body: { status: string; actual_arrival?: string }) =>
+      request<TankerTripOrderResponse>(`/logistics/trips/${tripId}/status`, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+        token,
+      }),
+    listCustody: (token: string) =>
+      request<CustodyTransferResponse[]>("/logistics/custody", { token }),
+    createCustody: (token: string, body: { transfer_number: string; trip_id: string; receiving_node_id: string; received_qty_kl: number; density_at_receipt?: number; temperature_celsius?: number; outcome?: string; rejection_reason?: string; received_by: string; transfer_date: string; seal_intact?: boolean }) =>
+      request<CustodyTransferResponse>("/logistics/custody", {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+    listTransitLosses: (token: string) =>
+      request<TransitLossResponse[]>("/logistics/transit-losses", { token }),
+    updateLossNotes: (token: string, lossId: string, notes: string) =>
+      request<TransitLossResponse>(`/logistics/transit-losses/${lossId}/notes`, {
+        method: "PATCH",
+        body: JSON.stringify({ investigation_notes: notes }),
+        token,
+      }),
+  },
 };
 
 // ── Station Types ──────────────────────────────────────────────────
@@ -1058,5 +1110,77 @@ export interface B2BLedgerEntryResponse {
   credit_amount: string;
   running_balance: string;
   description?: string;
+  created_at: string;
+}
+
+// ── Supply & Logistics Types (Phase 4) ──────────────────────────────
+
+export interface TerminalLoadingResponse {
+  id: string;
+  tenant_id: string;
+  loading_number: string;
+  terminal_node_id: string;
+  product_id: string;
+  loaded_qty_kl: number;
+  density_at_loading?: number;
+  vehicle_number: string;
+  driver_name: string;
+  driver_license?: string;
+  loading_date: string;
+  status: string;
+  seal_number?: string;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TankerTripOrderResponse {
+  id: string;
+  tenant_id: string;
+  trip_number: string;
+  loading_id: string;
+  destination_node_id: string;
+  planned_qty_kl: number;
+  dispatched_qty_kl?: number;
+  origin_location?: string;
+  destination_location?: string;
+  estimated_arrival?: string;
+  actual_departure?: string;
+  actual_arrival?: string;
+  status: string;
+  dispatcher_id?: string;
+  dispatch_notes?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CustodyTransferResponse {
+  id: string;
+  tenant_id: string;
+  transfer_number: string;
+  trip_id: string;
+  receiving_node_id: string;
+  received_qty_kl: number;
+  density_at_receipt?: number;
+  temperature_celsius?: number;
+  outcome: string;
+  rejection_reason?: string;
+  received_by: string;
+  transfer_date: string;
+  seal_intact: boolean;
+  created_at: string;
+}
+
+export interface TransitLossResponse {
+  id: string;
+  tenant_id: string;
+  custody_id: string;
+  loaded_qty_kl: number;
+  received_qty_kl: number;
+  loss_qty_kl: number;
+  loss_pct: number;
+  allowable_loss_pct: number;
+  is_excess: boolean;
+  investigation_notes?: string;
   created_at: string;
 }

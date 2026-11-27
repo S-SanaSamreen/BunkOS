@@ -1,1 +1,0 @@
-"""Logistics domain package initializer"""
