@@ -1,0 +1,601 @@
+/**
+ * BunkOS API client.
+ * Centralises token injection and error handling.
+ * Never trust tenant IDs or permissions from the browser —
+ * they are validated server-side on every request.
+ */
+
+const BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
+
+export interface TokenPair {
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+  active_tenant_id: string;
+}
+
+export interface UserProfile {
+  user_id: string;
+  email: string;
+  full_name: string;
+  active_tenant_id: string;
+  permissions: string[];
+}
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public detail: string,
+  ) {
+    super(detail);
+    this.name = "ApiError";
+  }
+}
+
+async function request<T>(
+  path: string,
+  options: RequestInit & { token?: string } = {},
+): Promise<T> {
+  const { token, ...init } = options;
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(init.headers as Record<string, string>),
+  };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const res = await fetch(`${BASE}${path}`, { ...init, headers });
+  if (!res.ok) {
+    let detail = res.statusText;
+    try {
+      const body = await res.json();
+      detail = body.detail ?? detail;
+    } catch {}
+    throw new ApiError(res.status, detail);
+  }
+  if (res.status === 204) return undefined as T;
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  login: (email: string, password: string, tenant_id?: string) =>
+    request<TokenPair>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password, tenant_id }),
+    }),
+
+  refresh: (refresh_token: string) =>
+    request<{ access_token: string; refresh_token: string; token_type: string }>(
+      "/auth/refresh",
+      { method: "POST", body: JSON.stringify({ refresh_token }) },
+    ),
+
+  logout: (token: string) =>
+    request<void>("/auth/logout", { method: "POST", token }),
+
+  me: (token: string) =>
+    request<UserProfile>("/auth/me", { token }),
+
+  switchContext: (token: string, target_tenant_id: string) =>
+    request<{ access_token: string; active_tenant_id: string; token_type: string }>(
+      "/auth/switch-context",
+      { method: "POST", token, body: JSON.stringify({ target_tenant_id }) },
+    ),
+
+  // ── Station Assets ───────────────────────────────────────────────
+
+  stationDispensers: {
+    list: (token: string, node_id: string) =>
+      request<DispenserResponse[]>(`/stations/${node_id}/dispensers`, { token }),
+    create: (token: string, node_id: string, body: DispenserCreate) =>
+      request<DispenserResponse>(`/stations/${node_id}/dispensers`, {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+  },
+
+  stationNozzles: {
+    create: (token: string, node_id: string, dispenser_id: string, body: NozzleCreate) =>
+      request<NozzleResponse>(`/stations/${node_id}/dispensers/${dispenser_id}/nozzles`, {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+  },
+
+  stationTanks: {
+    list: (token: string, node_id: string) =>
+      request<StorageTankResponse[]>(`/stations/${node_id}/tanks`, { token }),
+    create: (token: string, node_id: string, body: StorageTankCreate) =>
+      request<StorageTankResponse>(`/stations/${node_id}/tanks`, {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+  },
+
+  stationPrices: {
+    create: (token: string, node_id: string, body: StationPriceCreate) =>
+      request<StationPriceResponse>(`/stations/${node_id}/prices`, {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+  },
+
+  // ── Shifts ───────────────────────────────────────────────────────
+
+  stationShifts: {
+    list: (token: string, node_id: string) =>
+      request<ShiftResponse[]>(`/stations/${node_id}/shifts`, { token }),
+    open: (token: string, node_id: string, body: ShiftCreate) =>
+      request<ShiftResponse>(`/stations/${node_id}/shifts`, {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+    recordReading: (token: string, node_id: string, shift_id: string, body: MeterReadingCreate) =>
+      request<MeterReadingResponse>(`/stations/${node_id}/shifts/${shift_id}/readings`, {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+    correctReading: (token: string, node_id: string, shift_id: string, reading_id: string, body: ReadingCorrectionCreate) =>
+      request<ReadingCorrectionResponse>(`/stations/${node_id}/shifts/${shift_id}/readings/${reading_id}/correct`, {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+    close: (token: string, node_id: string, shift_id: string, body: ShiftCloseRequest) =>
+      request<ShiftSalesResponse>(`/stations/${node_id}/shifts/${shift_id}/close`, {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+    verify: (token: string, node_id: string, shift_id: string) =>
+      request<ShiftResponse>(`/stations/${node_id}/shifts/${shift_id}/verify`, {
+        method: "POST",
+        token,
+      }),
+  },
+
+  // ── Fuel Receipts ────────────────────────────────────────────────
+
+  stationReceipts: {
+    list: (token: string, node_id: string) =>
+      request<FuelReceiptResponse[]>(`/stations/${node_id}/receipts`, { token }),
+    create: (token: string, node_id: string, body: FuelReceiptCreate) =>
+      request<FuelReceiptResponse>(`/stations/${node_id}/receipts`, {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+    verify: (token: string, node_id: string, receipt_id: string) =>
+      request<FuelReceiptResponse>(`/stations/${node_id}/receipts/${receipt_id}/verify`, {
+        method: "POST",
+        token,
+      }),
+    finalize: (token: string, node_id: string, receipt_id: string) =>
+      request<FuelReceiptResponse>(`/stations/${node_id}/receipts/${receipt_id}/finalize`, {
+        method: "POST",
+        token,
+      }),
+  },
+
+  // ── Credit ───────────────────────────────────────────────────────
+
+  stationCredit: {
+    listCustomers: (token: string, node_id: string) =>
+      request<CreditCustomerResponse[]>(`/stations/${node_id}/credit/customers`, { token }),
+    createCustomer: (token: string, node_id: string, body: CreditCustomerCreate) =>
+      request<CreditCustomerResponse>(`/stations/${node_id}/credit/customers`, {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+    addTransaction: (token: string, node_id: string, customer_id: string, body: CreditTransactionCreate) =>
+      request<CreditTransactionResponse>(`/stations/${node_id}/credit/customers/${customer_id}/transactions`, {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+    recordPayment: (token: string, node_id: string, customer_id: string, body: CreditPaymentCreate) =>
+      request<CreditPaymentResponse>(`/stations/${node_id}/credit/customers/${customer_id}/payments`, {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+  },
+
+  // ── Compliance ───────────────────────────────────────────────────
+
+  stationCompliance: {
+    list: (token: string, node_id: string) =>
+      request<ComplianceItemResponse[]>(`/stations/${node_id}/compliance`, { token }),
+    create: (token: string, node_id: string, body: ComplianceItemCreate) =>
+      request<ComplianceItemResponse>(`/stations/${node_id}/compliance`, {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+    listExpiring: (token: string, node_id: string) =>
+      request<ComplianceItemResponse[]>(`/stations/${node_id}/compliance/expiring`, { token }),
+  },
+
+  // ── Maintenance ──────────────────────────────────────────────────
+
+  stationMaintenance: {
+    list: (token: string, node_id: string) =>
+      request<MaintenanceRequestResponse[]>(`/stations/${node_id}/maintenance`, { token }),
+    create: (token: string, node_id: string, body: MaintenanceRequestCreate) =>
+      request<MaintenanceRequestResponse>(`/stations/${node_id}/maintenance`, {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+    updateStatus: (token: string, node_id: string, request_id: string, status: string, actual_cost?: number) =>
+      request<MaintenanceRequestResponse>(`/stations/${node_id}/maintenance/${request_id}/status?actual_cost=${actual_cost ?? ""}`, {
+        method: "PATCH",
+        token,
+      }),
+  },
+
+  // ── Station Audit ────────────────────────────────────────────────
+
+  stationAudit: {
+    list: (token: string, node_id: string) =>
+      request<StationAuditResponse[]>(`/stations/${node_id}/audits`, { token }),
+    create: (token: string, node_id: string, body: StationAuditCreate) =>
+      request<StationAuditResponse>(`/stations/${node_id}/audits`, {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+    addFinding: (token: string, node_id: string, audit_id: string, body: AuditFindingCreate) =>
+      request<AuditFindingResponse>(`/stations/${node_id}/audits/${audit_id}/findings`, {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+    updateStatus: (token: string, node_id: string, audit_id: string, status: string) =>
+      request<StationAuditResponse>(`/stations/${node_id}/audits/${audit_id}/status`, {
+        method: "PATCH",
+        token,
+      }),
+  },
+};
+
+// ── Station Types ──────────────────────────────────────────────────
+
+export interface DispenserCreate {
+  code: string;
+  label: string;
+}
+
+export interface DispenserResponse {
+  id: string;
+  tenant_id: string;
+  node_id: string;
+  code: string;
+  label: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NozzleCreate {
+  code: string;
+  label: string;
+  product_id: string;
+  meter_rollover_limit?: number;
+}
+
+export interface NozzleResponse {
+  id: string;
+  tenant_id: string;
+  dispenser_id: string;
+  product_id: string;
+  code: string;
+  label: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StorageTankCreate {
+  code: string;
+  label: string;
+  product_id: string;
+  capacity_litres: number;
+}
+
+export interface StorageTankResponse {
+  id: string;
+  tenant_id: string;
+  node_id: string;
+  product_id: string;
+  code: string;
+  label: string;
+  capacity_litres: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StationPriceCreate {
+  product_id: string;
+  grade_id?: string;
+  selling_price: number;
+  currency?: string;
+  effective_from: string;
+  effective_to?: string;
+}
+
+export interface StationPriceResponse {
+  id: string;
+  tenant_id: string;
+  node_id: string;
+  product_id: string;
+  grade_id?: string;
+  selling_price: number;
+  currency: string;
+  effective_from: string;
+  effective_to?: string;
+  created_at: string;
+}
+
+export interface ShiftCreate {
+  shift_number: string;
+  assigned_to?: string;
+}
+
+export interface ShiftResponse {
+  id: string;
+  tenant_id: string;
+  node_id: string;
+  shift_number: string;
+  status: string;
+  assigned_to?: string;
+  open_time?: string;
+  close_time?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MeterReadingCreate {
+  nozzle_id: string;
+  reading_type: "OPENING" | "CLOSING";
+  reading_value: number;
+}
+
+export interface MeterReadingResponse {
+  id: string;
+  tenant_id: string;
+  shift_id: string;
+  nozzle_id: string;
+  reading_type: string;
+  reading_value: number;
+  recorded_by?: string;
+  recorded_at: string;
+  is_corrected: boolean;
+}
+
+export interface ReadingCorrectionCreate {
+  corrected_value: number;
+  reason: string;
+}
+
+export interface ReadingCorrectionResponse {
+  id: string;
+  tenant_id: string;
+  reading_id: string;
+  original_value: number;
+  corrected_value: number;
+  reason: string;
+  corrected_by?: string;
+  verified_by?: string;
+  created_at: string;
+}
+
+export interface PaymentBreakdownCreate {
+  payment_method: string;
+  amount: number;
+}
+
+export interface ShiftCloseRequest {
+  actual_cash: number;
+  payment_breakdown: PaymentBreakdownCreate[];
+}
+
+export interface ShiftSalesResponse {
+  id: string;
+  shift_id: string;
+  total_volume_litres: number;
+  expected_cash: number;
+  actual_cash: number;
+  variance: number;
+  has_exception: boolean;
+  created_at: string;
+}
+
+export interface FuelReceiptCreate {
+  receipt_number: string;
+  product_id: string;
+  receiving_tank_id: string;
+  supplier_name: string;
+  tanker_number?: string;
+  ordered_qty: number;
+  delivered_qty: number;
+  received_qty: number;
+  uom_code: string;
+  receipt_date: string;
+}
+
+export interface FuelReceiptResponse {
+  id: string;
+  tenant_id: string;
+  node_id: string;
+  product_id: string;
+  receiving_tank_id: string;
+  receipt_number: string;
+  supplier_name: string;
+  tanker_number?: string;
+  ordered_qty: number;
+  delivered_qty: number;
+  received_qty: number;
+  uom_code: string;
+  status: string;
+  received_by?: string;
+  verified_by?: string;
+  receipt_date: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreditCustomerCreate {
+  name: string;
+  account_code: string;
+  credit_limit: number;
+}
+
+export interface CreditCustomerResponse {
+  id: string;
+  tenant_id: string;
+  node_id: string;
+  name: string;
+  account_code: string;
+  credit_limit: number;
+  is_active: boolean;
+  current_utilisation: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreditTransactionCreate {
+  amount: number;
+  volume_litres?: number;
+  shift_id?: string;
+  description?: string;
+}
+
+export interface CreditTransactionResponse {
+  id: string;
+  tenant_id: string;
+  customer_id: string;
+  shift_id?: string;
+  amount: number;
+  volume_litres?: number;
+  description?: string;
+  created_by?: string;
+  created_at: string;
+}
+
+export interface CreditPaymentCreate {
+  amount: number;
+  payment_method: string;
+  reference?: string;
+}
+
+export interface CreditPaymentResponse {
+  id: string;
+  tenant_id: string;
+  customer_id: string;
+  amount: number;
+  payment_method: string;
+  reference?: string;
+  received_by?: string;
+  created_at: string;
+}
+
+export interface ComplianceItemCreate {
+  item_type: string;
+  authority: string;
+  reference_number?: string;
+  issue_date?: string;
+  expiry_date?: string;
+  alert_days?: number;
+  document_id?: string;
+}
+
+export interface ComplianceItemResponse {
+  id: string;
+  tenant_id: string;
+  node_id: string;
+  item_type: string;
+  authority: string;
+  reference_number?: string;
+  issue_date?: string;
+  expiry_date?: string;
+  alert_days: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MaintenanceRequestCreate {
+  request_number: string;
+  maintenance_type: "PREVENTIVE" | "CORRECTIVE";
+  asset_type: string;
+  asset_id?: string;
+  description: string;
+  vendor?: string;
+  estimated_cost?: number;
+}
+
+export interface MaintenanceRequestResponse {
+  id: string;
+  tenant_id: string;
+  node_id: string;
+  request_number: string;
+  maintenance_type: string;
+  status: string;
+  asset_type: string;
+  asset_id?: string;
+  description: string;
+  vendor?: string;
+  estimated_cost?: number;
+  actual_cost?: number;
+  reported_by?: string;
+  assigned_to?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StationAuditCreate {
+  audit_number: string;
+  audit_date: string;
+}
+
+export interface StationAuditResponse {
+  id: string;
+  tenant_id: string;
+  node_id: string;
+  audit_number: string;
+  status: string;
+  conducted_by?: string;
+  audit_date: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AuditFindingCreate {
+  category: "FUEL" | "METER" | "SALES" | "PAYMENT" | "CREDIT" | "DOCUMENT" | "OPERATIONS";
+  description: string;
+  system_value?: number;
+  observed_value?: number;
+  variance?: number;
+  evidence?: string;
+  corrective_action?: string;
+}
+
+export interface AuditFindingResponse {
+  id: string;
+  tenant_id: string;
+  audit_id: string;
+  category: string;
+  description: string;
+  system_value?: number;
+  observed_value?: number;
+  variance?: number;
+  evidence?: string;
+  corrective_action?: string;
+  closed_at?: string;
+  created_at: string;
+}

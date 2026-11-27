@@ -26,8 +26,7 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+!frontend/src/lib/
 parts/
 sdist/
 var/
@@ -74,3 +73,4 @@ desktop.ini
 .vscode/
 *.swp
 *.swo
+q-dev-chat*.md
