@@ -263,6 +263,100 @@ export const api = {
         token,
       }),
   },
+
+  // ── Platform Control ─────────────────────────────────────────────
+
+  platform: {
+    stats: (token: string) =>
+      request<PlatformStatsResponse>("/platform/stats", { token }),
+    tenants: (token: string) =>
+      request<TenantSummaryResponse[]>("/platform/tenants", { token }),
+  },
+
+  // ── Phase 2: Distribution Network ────────────────────────────────
+
+  network: {
+    listAgreements: (token: string, relationship_id?: string) =>
+      request<PartnerAgreementResponse[]>(
+        `/network/agreements${relationship_id ? `?relationship_id=${relationship_id}` : ""}`,
+        { token },
+      ),
+    createAgreement: (token: string, body: PartnerAgreementCreate) =>
+      request<PartnerAgreementResponse>("/network/agreements", {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+    getCreditProfile: (token: string, partner_id: string) =>
+      request<CreditProfileResponse | null>(`/network/credit-profiles/${partner_id}`, { token }),
+    listBankGuarantees: (token: string, partner_id?: string) =>
+      request<BankGuaranteeResponse[]>(
+        `/network/bank-guarantees${partner_id ? `?partner_id=${partner_id}` : ""}`,
+        { token },
+      ),
+  },
+
+  pricing: {
+    listBuildups: (token: string) =>
+      request<PriceBuildUpResponse[]>("/pricing/buildups", { token }),
+    createBuildup: (token: string, body: PriceBuildUpCreate) =>
+      request<PriceBuildUpResponse>("/pricing/buildups", {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+    listTaxRules: (token: string) =>
+      request<TaxRuleResponse[]>("/pricing/tax-rules", { token }),
+    listMarginSchedules: (token: string) =>
+      request<MarginScheduleResponse[]>("/pricing/margin-schedules", { token }),
+    calculate: (token: string, body: PriceCalculationRequest) =>
+      request<PriceCalculationResponse>("/pricing/calculate", {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+  },
+
+  indents: {
+    list: (token: string, status?: string) =>
+      request<IndentResponse[]>(`/indents${status ? `?status=${status}` : ""}`, { token }),
+    create: (token: string, body: IndentCreate) =>
+      request<IndentResponse>("/indents", {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+    transition: (token: string, indent_id: string, target_status: string, cancellation_reason?: string) =>
+      request<IndentResponse>(`/indents/${indent_id}/transition`, {
+        method: "POST",
+        body: JSON.stringify({ target_status, cancellation_reason }),
+        token,
+      }),
+  },
+
+  commercial: {
+    getLedger: (token: string, partner_id: string) =>
+      request<PartyLedgerEntryResponse[]>(`/commercial/ledger/${partner_id}`, { token }),
+    getBalance: (token: string, partner_id: string) =>
+      request<{ partner_id: string; running_balance: string }>(`/commercial/balance/${partner_id}`, { token }),
+    listInvoices: (token: string, partner_id?: string) =>
+      request<CommercialInvoiceResponse[]>(
+        `/commercial/invoices${partner_id ? `?partner_id=${partner_id}` : ""}`,
+        { token },
+      ),
+    generateInvoice: (token: string, indent_id: string, partner_id: string, credit_days = 15) =>
+      request<CommercialInvoiceResponse>("/commercial/invoices/generate", {
+        method: "POST",
+        body: JSON.stringify({ indent_id, partner_id, credit_days }),
+        token,
+      }),
+    recordPayment: (token: string, body: CommercialPaymentCreate) =>
+      request<CommercialPaymentResponse>("/commercial/payments", {
+        method: "POST",
+        body: JSON.stringify(body),
+        token,
+      }),
+  },
 };
 
 // ── Station Types ──────────────────────────────────────────────────
@@ -598,4 +692,204 @@ export interface AuditFindingResponse {
   corrective_action?: string;
   closed_at?: string;
   created_at: string;
+}
+
+// ── Platform Control Types ─────────────────────────────────────────
+
+export interface PlatformStatsResponse {
+  active_tenants: number;
+  active_sessions: number;
+  api_errors_1h: number;
+  pending_migrations: number;
+  system_version: string;
+}
+
+export interface TenantSummaryResponse {
+  id: string;
+  name: string;
+  slug: string;
+  tenant_type: string;
+  status: string;
+}
+
+// ── Phase 2: Distribution Network Types ────────────────────────────
+
+export interface PartnerAgreementCreate {
+  relationship_id: string;
+  agreement_number: string;
+  agreement_type: "DEALERSHIP" | "DISTRIBUTORSHIP" | "SUB_DEALERSHIP" | "SUPPLY_CONTRACT";
+  validity_start: string;
+  validity_end?: string;
+  terms_and_conditions?: string;
+}
+
+export interface PartnerAgreementResponse {
+  id: string;
+  tenant_id: string;
+  relationship_id: string;
+  agreement_number: string;
+  agreement_type: string;
+  status: string;
+  validity_start: string;
+  validity_end?: string;
+  terms_and_conditions?: string;
+  created_at: string;
+}
+
+export interface CreditProfileResponse {
+  id: string;
+  partner_id: string;
+  credit_limit: string;
+  credit_days: number;
+  temporary_enhancement_limit?: string;
+  enhancement_expiry?: string;
+  is_blocked_overdue: boolean;
+  status: string;
+}
+
+export interface BankGuaranteeResponse {
+  id: string;
+  partner_id: string;
+  bg_number: string;
+  issuing_bank: string;
+  amount: string;
+  valid_from: string;
+  expiry_date: string;
+  status: string;
+}
+
+export interface PriceBuildUpCreate {
+  product_id: string;
+  location_node_id: string;
+  base_rate: number;
+  freight_rate: number;
+  dealer_margin: number;
+}
+
+export interface PriceBuildUpResponse {
+  id: string;
+  product_id: string;
+  location_node_id: string;
+  base_rate_per_litre: string;
+  freight_rate_per_litre: string;
+  dealer_margin_per_litre: string;
+  effective_from: string;
+  status: string;
+}
+
+export interface TaxRuleResponse {
+  id: string;
+  jurisdiction_code: string;
+  product_id: string;
+  tax_type: string;
+  rate_type: string;
+  rate_value: string;
+  is_active: boolean;
+}
+
+export interface MarginScheduleResponse {
+  id: string;
+  product_id: string;
+  slab_min_kl: string;
+  slab_max_kl?: string;
+  margin_rate_per_litre: string;
+}
+
+export interface PriceCalculationRequest {
+  product_id: string;
+  location_node_id: string;
+  jurisdiction_code: string;
+  quantity_litres: number;
+}
+
+export interface PriceCalculationResponse {
+  unit_base_rate: string;
+  unit_gross_price: string;
+  base_total: string;
+  tax_total: string;
+  gross_total: string;
+  taxes: Record<string, string>;
+}
+
+export interface IndentItemCreate {
+  product_id: string;
+  requested_quantity_litres: number;
+  unit_price: number;
+  tax_amount: number;
+}
+
+export interface IndentCreate {
+  source_node_id: string;
+  destination_node_id: string;
+  requested_delivery_date: string;
+  partner_id?: string;
+  items: IndentItemCreate[];
+}
+
+export interface IndentItemResponse {
+  id: string;
+  product_id: string;
+  requested_quantity_litres: string;
+  allocated_quantity_litres: string;
+  unit_price: string;
+  tax_amount: string;
+  total_amount: string;
+}
+
+export interface IndentResponse {
+  id: string;
+  indent_number: string;
+  source_node_id: string;
+  destination_node_id: string;
+  partner_id?: string;
+  status: string;
+  requested_delivery_date: string;
+  total_volume_litres: string;
+  estimated_amount: string;
+  items: IndentItemResponse[];
+  created_at: string;
+}
+
+export interface PartyLedgerEntryResponse {
+  id: string;
+  partner_id: string;
+  entry_date: string;
+  entry_type: string;
+  document_number: string;
+  debit_amount: string;
+  credit_amount: string;
+  running_balance: string;
+  reference_details?: string;
+  created_at: string;
+}
+
+export interface CommercialInvoiceResponse {
+  id: string;
+  partner_id: string;
+  indent_id?: string;
+  invoice_number: string;
+  invoice_date: string;
+  due_date: string;
+  subtotal_amount: string;
+  tax_amount: string;
+  total_amount: string;
+  paid_amount: string;
+  status: string;
+}
+
+export interface CommercialPaymentCreate {
+  partner_id: string;
+  payment_method: "BANK_TRANSFER" | "ADVANCE" | "CHEQUE" | "UPI";
+  amount: number;
+  reference_number?: string;
+  invoice_id?: string;
+}
+
+export interface CommercialPaymentResponse {
+  id: string;
+  payment_number: string;
+  payment_date: string;
+  payment_method: string;
+  amount: string;
+  reference_number?: string;
 }

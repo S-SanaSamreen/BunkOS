@@ -7,6 +7,14 @@ Strictly enforces:
 - Connection pool hygiene with `RESET ALL` defense-in-depth on pool checkin.
 """
 
+import sys
+
+# psycopg 3 async requires SelectorEventLoop on Windows.
+# This MUST run before any async engine is created.
+if sys.platform == "win32":
+    import asyncio
+    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
