@@ -21,6 +21,8 @@ interface AuthContextValue extends AuthState {
   login: (email: string, password: string, tenantId?: string) => Promise<void>;
   logout: () => Promise<void>;
   switchTenant: (tenantId: string) => Promise<void>;
+  hasPermission: (perm: string) => boolean;
+  hasAnyPermission: (...perms: string[]) => boolean;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -79,8 +81,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setState((s) => ({ ...s, user, accessToken: result.access_token }));
   }, []);
 
+  const hasPermission = useCallback(
+    (perm: string) => Boolean(state.user?.permissions?.includes(perm)),
+    [state.user],
+  );
+
+  const hasAnyPermission = useCallback(
+    (...perms: string[]) => perms.some((p) => Boolean(state.user?.permissions?.includes(p))),
+    [state.user],
+  );
+
   return (
-    <AuthContext.Provider value={{ ...state, login, logout, switchTenant }}>
+    <AuthContext.Provider value={{ ...state, login, logout, switchTenant, hasPermission, hasAnyPermission }}>
       {children}
     </AuthContext.Provider>
   );

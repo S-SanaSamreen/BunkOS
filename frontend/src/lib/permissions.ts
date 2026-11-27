@@ -19,6 +19,7 @@ export const WORKSPACE_PERMISSIONS = {
   network: "network:",
   station: "station:",
   customer: "customer:",
+  logistics: "logistics:",
 } as const;
 
 export type WorkspaceKey = keyof typeof WORKSPACE_PERMISSIONS;

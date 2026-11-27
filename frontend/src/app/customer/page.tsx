@@ -37,7 +37,8 @@ export default function CustomerPage() {
 }
 
 function CustomerDashboard() {
-  const { accessToken, isAuthenticated } = useAuth();
+  const { accessToken, isAuthenticated, hasPermission } = useAuth();
+  const canPortal = hasPermission("customer:portal");
   const [activeTab, setActiveTab] = useState<TabKey>("fleet");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -191,6 +192,11 @@ function CustomerDashboard() {
         </Card>
       )}
 
+      {!canPortal && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-800">
+          Read-Only Fleet Auditor View — Fleet mutations require <code className="font-mono">customer:portal</code>.
+        </div>
+      )}
       <section className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <StatCard label="B2B Accounts" value={accounts.length} />
         <StatCard label="Fleet Vehicles" value={vehicles.length} />
@@ -238,34 +244,36 @@ function CustomerDashboard() {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Card className="p-5">
             <h3 className="mb-3 text-base font-semibold text-slate-900">Fleet Vehicles</h3>
-            <form onSubmit={handleRegisterVehicle} className="mb-4 flex flex-wrap items-end gap-2 border-b border-slate-100 pb-4">
-              <div>
-                <label className="block text-xs font-medium text-slate-600">Reg #</label>
-                <input
-                  type="text"
-                  required
-                  value={vehReg}
-                  onChange={(e) => setVehReg(e.target.value)}
-                  className="mt-1 w-32 rounded border border-slate-300 px-2 py-1 text-xs font-mono"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600">Monthly Cap (L)</label>
-                <input
-                  type="number"
-                  required
-                  value={vehLimit}
-                  onChange={(e) => setVehLimit(e.target.value)}
-                  className="mt-1 w-24 rounded border border-slate-300 px-2 py-1 text-xs"
-                />
-              </div>
-              <button
-                type="submit"
-                className="rounded bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
-              >
-                + Add Vehicle
-              </button>
-            </form>
+            {canPortal && (
+              <form onSubmit={handleRegisterVehicle} className="mb-4 flex flex-wrap items-end gap-2 border-b border-slate-100 pb-4">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600">Reg #</label>
+                  <input
+                    type="text"
+                    required
+                    value={vehReg}
+                    onChange={(e) => setVehReg(e.target.value)}
+                    className="mt-1 w-32 rounded border border-slate-300 px-2 py-1 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600">Monthly Cap (L)</label>
+                  <input
+                    type="number"
+                    required
+                    value={vehLimit}
+                    onChange={(e) => setVehLimit(e.target.value)}
+                    className="mt-1 w-24 rounded border border-slate-300 px-2 py-1 text-xs"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="rounded bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+                >
+                  + Add Vehicle
+                </button>
+              </form>
+            )}
             {vehicles.map((v) => (
               <div key={v.id} className="flex items-center justify-between border-b border-slate-100 py-2 text-sm last:border-0">
                 <div>
@@ -289,14 +297,16 @@ function CustomerDashboard() {
                     Daily Limit: ₹{Number(c.daily_limit_amount).toLocaleString("en-IN")}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2">
                   <Badge variant={c.status === "ACTIVE" ? "success" : "danger"}>{c.status}</Badge>
-                  <button
-                    onClick={() => handleToggleCard(c)}
-                    className="rounded bg-slate-900 px-2 py-1 text-xs font-medium text-white hover:bg-slate-700"
-                  >
-                    {c.status === "ACTIVE" ? "Block" : "Unblock"}
-                  </button>
+                  {canPortal && (
+                    <button
+                      onClick={() => handleToggleCard(c)}
+                      className="rounded bg-slate-900 px-2 py-1 text-xs font-medium text-white hover:bg-slate-700"
+                    >
+                      {c.status === "ACTIVE" ? "Block" : "Unblock"}
+                    </button>
+                  )}
                 </div>
               </div>
             ))}

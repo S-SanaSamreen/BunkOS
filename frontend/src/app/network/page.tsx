@@ -50,7 +50,8 @@ export default function NetworkPage() {
 }
 
 function NetworkDashboard() {
-  const { accessToken, isAuthenticated } = useAuth();
+  const { accessToken, isAuthenticated, hasPermission } = useAuth();
+  const canManage = hasPermission("network:manage");
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -300,6 +301,11 @@ function NetworkDashboard() {
   return (
     <div className="flex flex-col gap-6">
       {/* KPI Overview */}
+      {!canManage && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-800">
+          Read-Only Analyst View — Mutation controls require <code className="font-mono">network:manage</code>.
+        </div>
+      )}
       <section className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <StatCard label="Active Agreements" value={agreements.length} />
         <StatCard label="Supply Indents" value={indents.length} />
@@ -518,30 +524,32 @@ function NetworkDashboard() {
       {/* Tab 2: Supply Indents */}
       {activeTab === "indents" && (
         <div className="flex flex-col gap-6">
-          <Card className="p-4">
-            <form onSubmit={handleCreateIndent} className="flex flex-wrap items-end gap-4">
-              <div>
-                <label className="block text-xs font-medium text-slate-600">
-                  Quick Requisition (HSD - Litres)
-                </label>
-                <input
-                  type="number"
-                  min={1000}
-                  step={1000}
-                  value={newIndentQty}
-                  onChange={(e) => setNewIndentQty(e.target.value)}
-                  className="mt-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={creatingIndent}
-                className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-              >
-                {creatingIndent ? "Submitting…" : "Raise Supply Indent"}
-              </button>
-            </form>
-          </Card>
+          {canManage && (
+            <Card className="p-4">
+              <form onSubmit={handleCreateIndent} className="flex flex-wrap items-end gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600">
+                    Quick Requisition (HSD - Litres)
+                  </label>
+                  <input
+                    type="number"
+                    min={1000}
+                    step={1000}
+                    value={newIndentQty}
+                    onChange={(e) => setNewIndentQty(e.target.value)}
+                    className="mt-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={creatingIndent}
+                  className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                >
+                  {creatingIndent ? "Submitting…" : "Raise Supply Indent"}
+                </button>
+              </form>
+            </Card>
+          )}
 
           <Card className="overflow-hidden">
             <div className="overflow-x-auto">
@@ -586,14 +594,14 @@ function NetworkDashboard() {
                           </Badge>
                         </td>
                         <td className="px-4 py-3">
-                          {nextAction ? (
+                          {canManage && nextAction ? (
                             <button
                               onClick={() => handleTransitionIndent(ind.id, nextAction.next)}
                               className="rounded bg-slate-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-700"
                             >
                               {nextAction.label} →
                             </button>
-                          ) : ind.status === "DISPATCH_ORDER" && !hasInvoice ? (
+                          ) : canManage && ind.status === "DISPATCH_ORDER" && !hasInvoice ? (
                             <button
                               onClick={() => handleGenerateInvoice(ind.id, ind.partner_id)}
                               className="rounded bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-700"
@@ -602,7 +610,7 @@ function NetworkDashboard() {
                             </button>
                           ) : (
                             <span className="text-xs text-slate-400">
-                              {hasInvoice ? "Invoiced" : "Ready for Logistics"}
+                              {hasInvoice ? "Invoiced" : "View Only"}
                             </span>
                           )}
                         </td>
