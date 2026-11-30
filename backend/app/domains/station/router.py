@@ -157,7 +157,10 @@ async def verify_shift(node_id: uuid.UUID, shift_id: uuid.UUID, ctx: Annotated[T
 async def create_receipt(node_id: uuid.UUID, body: FuelReceiptCreate, ctx: Annotated[TupleSessionContext, Depends(require_permission("station:receipt:manage"))]):
     async with tenant_session(ctx.tenant_id) as session:
         try:
-            return await _receipt_svc.create(session, ctx.tenant_id, node_id, product_id=body.product_id, receiving_tank_id=body.receiving_tank_id, receipt_number=body.receipt_number, supplier_name=body.supplier_name, tanker_number=body.tanker_number, ordered_qty=body.ordered_qty, delivered_qty=body.delivered_qty, received_qty=body.received_qty, uom_code=body.uom_code, receipt_date=body.receipt_date, received_by=ctx.user_id)
+            return await _receipt_svc.create(session, ctx.tenant_id, node_id, product_id=body.product_id, receiving_tank_id=body.receiving_tank_id, receipt_number=body.receipt_number, supplier_name=body.supplier_name, tanker_number=body.tanker_number, ordered_qty=body.ordered_qty, delivered_qty=body.delivered_qty, received_qty=body.received_qty, uom_code=body.uom_code, receipt_date=body.receipt_date, received_by=ctx.user_id,
+                indent_id=body.indent_id,
+                loading_id=body.loading_id,
+            )
         except StationError as e:
             _station_error(e)
 

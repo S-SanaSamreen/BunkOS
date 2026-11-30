@@ -235,6 +235,62 @@ class FuelReceipt(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 
+class WetStockReconciliation(Base):
+    __tablename__ = "wet_stock_reconciliations"
+    id = Column(UUID(as_uuid=True), primary_key=True)
+    tenant_id = Column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    node_id = Column(UUID(as_uuid=True), ForeignKey("nodes.id", ondelete="CASCADE"), nullable=False, index=True)
+    reconciliation_date = Column(DateTime(timezone=True), nullable=False)
+    opening_balance_kl = Column(Numeric(12, 4), nullable=False)
+    closing_balance_kl = Column(Numeric(12, 4), nullable=False)
+    variance_kl = Column(Numeric(12, 4), nullable=False)
+    adjusted_balance_kl = Column(Numeric(12, 4), nullable=False)
+    noted_by = Column(UUID(as_uuid=True), nullable=True)
+    notes = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class WetStockReconciliation(Base):
+    __tablename__ = "wet_stock_reconciliations"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    node_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("nodes.id", ondelete="CASCADE"), nullable=False, index=True)
+    reconciliation_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    opening_balance_kl: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    closing_balance_kl: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    variance_kl: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    adjusted_balance_kl: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    noted_by: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), nullable=True)
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class CalibrationStatus(str, enum.Enum):
+    PENDING = "PENDING"
+    COMPLETED = "COMPLETED"
+    OVERDUE = "OVERDUE"
+
+
+class CalibrationRecord(Base):
+    __tablename__ = "calibration_records"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    node_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("nodes.id", ondelete="CASCADE"), nullable=False, index=True)
+    product_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("products.id", ondelete="CASCADE"), nullable=False)
+    calibration_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    dip_reading_kl: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    book_balance_kl: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    variance_kl: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    adjusted_balance_kl: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    status: Mapped[CalibrationStatus] = mapped_column(Enum(CalibrationStatus), default=CalibrationStatus.PENDING)
+    calibrated_by: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), nullable=True)
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
 class CreditCustomer(Base):
     __tablename__ = "credit_customers"
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
