@@ -17,7 +17,6 @@ from app.domains.enterprise.router import router as enterprise_router
 from app.domains.log.router import router as logistics_router
 from app.domains.ref.router import router as refinery_router
 from app.domains.anl.router import router as analytics_router
-from app.domains.anl.router import router as analytics_router
 
 
 class HealthResponse(BaseModel):
@@ -39,7 +38,7 @@ def create_app() -> FastAPI:
     # CORS configuration
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -58,7 +57,6 @@ def create_app() -> FastAPI:
     app.include_router(enterprise_router, prefix=settings.API_V1_STR)
     app.include_router(logistics_router, prefix=settings.API_V1_STR)
     app.include_router(refinery_router, prefix=settings.API_V1_STR)
-    app.include_router(analytics_router, prefix=settings.API_V1_STR)
     app.include_router(analytics_router, prefix=settings.API_V1_STR)
 
     @app.get(f"{settings.API_V1_STR}/health", response_model=HealthResponse, tags=["Health"])
