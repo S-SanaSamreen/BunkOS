@@ -49,23 +49,23 @@ function LogisticsDashboard() {
 
   // Form states
   // 1. Create Loading
-  const [loadNum, setLoadNum] = useState(`TL-${Math.floor(1000 + Math.random() * 9000)}`);
+  const [loadNum, setLoadNum] = useState("TL-2026-001");
   const [loadVeh, setLoadVeh] = useState("KA-01-AB-1234");
   const [loadDriver, setLoadDriver] = useState("Ramesh Kumar");
   const [loadQty, setLoadQty] = useState("24.0");
   const [loadDensity, setLoadDensity] = useState("0.8325");
-  const [loadSeal, setLoadSeal] = useState(`SEAL-${Math.floor(100000 + Math.random() * 900000)}`);
+  const [loadSeal, setLoadSeal] = useState("SEAL-987101");
 
   // 2. Create Trip
   const [selectedLoadId, setSelectedLoadId] = useState("");
-  const [tripNum, setTripNum] = useState(`TRIP-${Math.floor(1000 + Math.random() * 9000)}`);
+  const [tripNum, setTripNum] = useState("TRIP-2026-001");
   const [tripPlannedQty, setTripPlannedQty] = useState("24.0");
   const [tripOrigin, setTripOrigin] = useState("Central Coastal Terminal");
   const [tripDest, setTripDest] = useState("Highway Retail Station 101");
 
   // 3. Custody Transfer
   const [selectedTripId, setSelectedTripId] = useState("");
-  const [transferNum, setTransferNum] = useState(`CT-${Math.floor(1000 + Math.random() * 9000)}`);
+  const [transferNum, setTransferNum] = useState("CT-2026-001");
   const [receivedQty, setReceivedQty] = useState("23.95");
   const [recDensity, setRecDensity] = useState("0.8320");
   const [recTemp, setRecTemp] = useState("29.5");
