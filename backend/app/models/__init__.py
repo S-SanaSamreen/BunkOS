@@ -53,6 +53,22 @@ from app.domains.audit.models import (
     Document,
     DocumentStatus,
 )
+from app.domains.ref.models import (
+    CrudeCargo,
+    RefineryRun,
+    ProductBatch,
+    TradeDeal,
+    CustomsEntry,
+    BatchGenealogyLink,
+    CargoStatus,
+    RunStatus,
+    QualityStatus,
+    DealType,
+    DealStatus,
+    CustomsEntryType,
+    CustomsStatus,
+    BlendConfidence,
+)
 from app.domains.station.models import (
     Dispenser,
     DispenserStatus,
@@ -154,4 +170,19 @@ __all__ = [
     "StationAuditStatus",
     "AuditFinding",
     "AuditFindingCategory",
+    # Phase 5
+    "CrudeCargo",
+    "RefineryRun",
+    "ProductBatch",
+    "TradeDeal",
+    "CustomsEntry",
+    "BatchGenealogyLink",
+    "CargoStatus",
+    "RunStatus",
+    "QualityStatus",
+    "DealType",
+    "DealStatus",
+    "CustomsEntryType",
+    "CustomsStatus",
+    "BlendConfidence",
 ]

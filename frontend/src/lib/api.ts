@@ -491,6 +491,41 @@ export const api = {
         token,
       }),
   },
+
+  refinery: {
+    listCargoes: (token: string) =>
+      request<CrudeCargoResponse[]>("/refinery/cargoes", { token }),
+    createCargo: (token: string, body: { cargo_number: string; crude_grade: string; vessel_name?: string; bl_quantity_mt?: number; bl_quantity_bbl?: number; api_gravity?: number; sulphur_pct?: number; laycan_start?: string; laycan_end?: string; notes?: string }) =>
+      request<CrudeCargoResponse>("/refinery/cargoes", { method: "POST", body: JSON.stringify(body), token }),
+    updateCargoStatus: (token: string, cargoId: string, body: { status: string; shore_received_mt?: number; discharge_date?: string }) =>
+      request<CrudeCargoResponse>(`/refinery/cargoes/${cargoId}/status`, { method: "PATCH", body: JSON.stringify(body), token }),
+    listRuns: (token: string) =>
+      request<RefineryRunResponse[]>("/refinery/runs", { token }),
+    createRun: (token: string, body: { run_number: string; crude_grade: string; crude_charged_mt: number; run_start: string; cargo_id?: string; notes?: string }) =>
+      request<RefineryRunResponse>("/refinery/runs", { method: "POST", body: JSON.stringify(body), token }),
+    completeRun: (token: string, runId: string, body: { run_end: string; yield_petrol_mt?: number; yield_diesel_mt?: number; yield_atf_mt?: number; yield_lpg_mt?: number; yield_fuel_oil_mt?: number; yield_other_mt?: number; fuel_and_loss_mt?: number }) =>
+      request<RefineryRunResponse>(`/refinery/runs/${runId}/complete`, { method: "POST", body: JSON.stringify(body), token }),
+    listBatches: (token: string) =>
+      request<ProductBatchResponse[]>("/refinery/batches", { token }),
+    createBatch: (token: string, body: { batch_number: string; product_id: string; quantity_mt: number; quantity_kl?: number; density_at_15c?: number; production_date: string; run_id?: string }) =>
+      request<ProductBatchResponse>("/refinery/batches", { method: "POST", body: JSON.stringify(body), token }),
+    recordQualityDecision: (token: string, batchId: string, body: { quality_status: string; lab_result_summary?: string; hold_reason?: string }) =>
+      request<ProductBatchResponse>(`/refinery/batches/${batchId}/quality`, { method: "PATCH", body: JSON.stringify(body), token }),
+    listDeals: (token: string) =>
+      request<TradeDealResponse[]>("/refinery/deals", { token }),
+    createDeal: (token: string, body: { deal_number: string; deal_type: "PURCHASE" | "SALE"; counterparty_name: string; product_id: string; quantity_mt: number; currency?: string; price_basis?: string; incoterms?: string; unit_price?: number; delivery_window_start?: string; delivery_window_end?: string }) =>
+      request<TradeDealResponse>("/refinery/deals", { method: "POST", body: JSON.stringify(body), token }),
+    confirmDeal: (token: string, dealId: string) =>
+      request<TradeDealResponse>(`/refinery/deals/${dealId}/confirm`, { method: "POST", token }),
+    listCustoms: (token: string, dealId?: string) =>
+      request<CustomsEntryResponse[]>(`/refinery/customs${dealId ? `?deal_id=${dealId}` : ""}`, { token }),
+    createCustomsEntry: (token: string, body: { entry_number: string; deal_id: string; entry_type: "IMPORT" | "EXPORT"; declared_quantity_mt: number; declared_value?: number; currency?: string; duty_amount?: number; port_of_entry?: string; filing_date?: string }) =>
+      request<CustomsEntryResponse>("/refinery/customs", { method: "POST", body: JSON.stringify(body), token }),
+    backwardTrace: (token: string, batchId: string) =>
+      request<BatchGenealogyLinkResponse[]>(`/refinery/genealogy/backward/${batchId}`, { token }),
+    forwardTrace: (token: string, cargoId: string) =>
+      request<BatchGenealogyLinkResponse[]>(`/refinery/genealogy/forward/${cargoId}`, { token }),
+  },
 };
 
 // ── Station Types ──────────────────────────────────────────────────
@@ -1182,5 +1217,130 @@ export interface TransitLossResponse {
   allowable_loss_pct: number;
   is_excess: boolean;
   investigation_notes?: string;
+  created_at: string;
+}
+
+// ── Phase 5: Refinery & Trade Types ────────────────────────────────────────
+
+export interface CrudeCargoResponse {
+  id: string;
+  tenant_id: string;
+  cargo_number: string;
+  crude_grade: string;
+  vessel_name?: string;
+  voyage_number?: string;
+  load_port?: string;
+  discharge_port?: string;
+  bl_quantity_mt?: string;
+  bl_quantity_bbl?: string;
+  shore_received_mt?: string;
+  outturn_loss_mt?: string;
+  api_gravity?: string;
+  sulphur_pct?: string;
+  laycan_start?: string;
+  laycan_end?: string;
+  discharge_date?: string;
+  status: string;
+  notes?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RefineryRunResponse {
+  id: string;
+  tenant_id: string;
+  run_number: string;
+  cargo_id?: string;
+  crude_grade: string;
+  crude_charged_mt: string;
+  run_start: string;
+  run_end?: string;
+  status: string;
+  yield_petrol_mt?: string;
+  yield_diesel_mt?: string;
+  yield_atf_mt?: string;
+  yield_lpg_mt?: string;
+  yield_fuel_oil_mt?: string;
+  yield_other_mt?: string;
+  fuel_and_loss_mt?: string;
+  mass_balance_variance_mt?: string;
+  notes?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProductBatchResponse {
+  id: string;
+  tenant_id: string;
+  batch_number: string;
+  run_id?: string;
+  product_id: string;
+  quantity_mt: string;
+  quantity_kl?: string;
+  density_at_15c?: string;
+  lab_result_summary?: string;
+  quality_status: string;
+  released_by?: string;
+  released_at?: string;
+  hold_reason?: string;
+  production_date: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TradeDealResponse {
+  id: string;
+  tenant_id: string;
+  deal_number: string;
+  deal_type: string;
+  counterparty_name: string;
+  product_id: string;
+  quantity_mt: string;
+  quantity_tolerance_pct?: string;
+  price_basis?: string;
+  incoterms?: string;
+  currency: string;
+  unit_price?: string;
+  delivery_window_start?: string;
+  delivery_window_end?: string;
+  status: string;
+  notes?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CustomsEntryResponse {
+  id: string;
+  tenant_id: string;
+  entry_number: string;
+  deal_id: string;
+  entry_type: string;
+  declared_quantity_mt: string;
+  declared_value?: string;
+  currency: string;
+  duty_amount?: string;
+  port_of_entry?: string;
+  filing_date?: string;
+  clearance_date?: string;
+  status: string;
+  notes?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BatchGenealogyLinkResponse {
+  id: string;
+  tenant_id: string;
+  batch_id: string;
+  cargo_id?: string;
+  run_id?: string;
+  loading_id?: string;
+  trip_id?: string;
+  custody_id?: string;
+  blend_proportion_pct?: string;
+  blend_confidence?: string;
+  is_on_hold: boolean;
+  hold_reason?: string;
+  hold_raised_at?: string;
   created_at: string;
 }

@@ -19,6 +19,7 @@ const NAV_ITEMS: NavItem[] = [
   { workspace: "network",    label: "Network",    href: "/network",    icon: "🔗" },
   { workspace: "station",    label: "Station",    href: "/station",    icon: "⛽" },
   { workspace: "logistics", label: "Logistics", href: "/logistics", icon: "🚚" },
+  { workspace: "refinery",  label: "Refinery & Trade", href: "/refinery",  icon: "🏭" },
 ];
 
 export function Sidebar() {
