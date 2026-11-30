@@ -15,10 +15,23 @@ from app.domains.log.models import LoadingStatus, TripStatus
 from app.domains.log.schemas import (
     CustodyTransferCreate,
     CustodyTransferRead,
+    DriverCreate,
+    DriverRead,
+    FreightInvoiceCreate,
+    FreightInvoiceRead,
+    FreightRateCreate,
+    FreightRateRead,
+    ProofOfDeliveryCreate,
+    ProofOfDeliveryRead,
+    TankTruckCreate,
+    TankTruckRead,
     TerminalLoadingCreate,
     TerminalLoadingRead,
     TransitLossRead,
     TransitLossUpdate,
+    TransporterCreate,
+    TransporterRead,
+    TripAssignFleet,
     TripDispatchUpdate,
     TripOrderCreate,
     TripOrderRead,
@@ -187,3 +200,176 @@ async def update_loss_notes(
     except ValueError as exc:
         await db.rollback()
         raise HTTPException(status_code=404, detail=str(exc))
+
+
+# ---------------------------------------------------------------------------
+# Fleet Registry
+# ---------------------------------------------------------------------------
+
+@router.get("/transporters", response_model=List[TransporterRead])
+async def list_transporters(
+    ctx: Annotated[TupleSessionContext, Depends(require_permission("logistics:view"))],
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.list_transporters(db, ctx.tenant_id)
+
+
+@router.post("/transporters", response_model=TransporterRead, status_code=status.HTTP_201_CREATED)
+async def create_transporter(
+    payload: TransporterCreate,
+    ctx: Annotated[TupleSessionContext, Depends(require_permission("logistics:manage"))],
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        obj = await service.create_transporter(db, ctx.tenant_id, payload)
+        await db.commit()
+        return obj
+    except ValueError as exc:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/trucks", response_model=List[TankTruckRead])
+async def list_trucks(
+    ctx: Annotated[TupleSessionContext, Depends(require_permission("logistics:view"))],
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.list_trucks(db, ctx.tenant_id)
+
+
+@router.post("/trucks", response_model=TankTruckRead, status_code=status.HTTP_201_CREATED)
+async def create_truck(
+    payload: TankTruckCreate,
+    ctx: Annotated[TupleSessionContext, Depends(require_permission("logistics:manage"))],
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        obj = await service.create_truck(db, ctx.tenant_id, payload)
+        await db.commit()
+        return obj
+    except ValueError as exc:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/drivers", response_model=List[DriverRead])
+async def list_drivers(
+    ctx: Annotated[TupleSessionContext, Depends(require_permission("logistics:view"))],
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.list_drivers(db, ctx.tenant_id)
+
+
+@router.post("/drivers", response_model=DriverRead, status_code=status.HTTP_201_CREATED)
+async def create_driver(
+    payload: DriverCreate,
+    ctx: Annotated[TupleSessionContext, Depends(require_permission("logistics:manage"))],
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        obj = await service.create_driver(db, ctx.tenant_id, payload)
+        await db.commit()
+        return obj
+    except ValueError as exc:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/trips/{trip_id}/assign-fleet", response_model=TripOrderRead)
+async def assign_fleet(
+    trip_id: uuid.UUID,
+    payload: TripAssignFleet,
+    ctx: Annotated[TupleSessionContext, Depends(require_permission("logistics:dispatch"))],
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        obj = await service.assign_fleet_to_trip(db, ctx.tenant_id, trip_id, payload)
+        await db.commit()
+        return obj
+    except ValueError as exc:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+# ---------------------------------------------------------------------------
+# Proof of Delivery
+# ---------------------------------------------------------------------------
+
+@router.post("/pod", response_model=ProofOfDeliveryRead, status_code=status.HTTP_201_CREATED)
+async def create_pod(
+    payload: ProofOfDeliveryCreate,
+    ctx: Annotated[TupleSessionContext, Depends(require_permission("logistics:receive"))],
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        obj = await service.create_pod(db, ctx.tenant_id, payload)
+        await db.commit()
+        return obj
+    except ValueError as exc:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+# ---------------------------------------------------------------------------
+# Freight Rates & Invoices
+# ---------------------------------------------------------------------------
+
+@router.get("/freight/rates", response_model=List[FreightRateRead])
+async def list_freight_rates(
+    ctx: Annotated[TupleSessionContext, Depends(require_permission("logistics:view"))],
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.list_freight_rates(db, ctx.tenant_id)
+
+
+@router.post("/freight/rates", response_model=FreightRateRead, status_code=status.HTTP_201_CREATED)
+async def create_freight_rate(
+    payload: FreightRateCreate,
+    ctx: Annotated[TupleSessionContext, Depends(require_permission("logistics:manage"))],
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        obj = await service.create_freight_rate(db, ctx.tenant_id, payload)
+        await db.commit()
+        return obj
+    except ValueError as exc:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/freight/invoices", response_model=List[FreightInvoiceRead])
+async def list_freight_invoices(
+    ctx: Annotated[TupleSessionContext, Depends(require_permission("logistics:view"))],
+    db: AsyncSession = Depends(get_db),
+):
+    return await service.list_freight_invoices(db, ctx.tenant_id)
+
+
+@router.post("/freight/invoices", response_model=FreightInvoiceRead, status_code=status.HTTP_201_CREATED)
+async def create_freight_invoice(
+    payload: FreightInvoiceCreate,
+    ctx: Annotated[TupleSessionContext, Depends(require_permission("logistics:manage"))],
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        obj = await service.create_freight_invoice(db, ctx.tenant_id, payload)
+        await db.commit()
+        return obj
+    except ValueError as exc:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/freight/invoices/{invoice_id}/approve", response_model=FreightInvoiceRead)
+async def approve_freight_invoice(
+    invoice_id: uuid.UUID,
+    ctx: Annotated[TupleSessionContext, Depends(require_permission("logistics:manage"))],
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        obj = await service.approve_freight_invoice(db, ctx.tenant_id, invoice_id)
+        await db.commit()
+        return obj
+    except ValueError as exc:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc))

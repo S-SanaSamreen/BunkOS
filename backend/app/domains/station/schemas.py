@@ -179,6 +179,8 @@ class FuelReceiptCreate(BaseModel):
     received_qty: Decimal
     uom_code: str = Field(..., max_length=20)
     receipt_date: datetime
+    indent_id: Optional[uuid.UUID] = None
+    loading_id: Optional[uuid.UUID] = None
 
 
 class FuelReceiptResponse(FuelReceiptCreate):
@@ -190,6 +192,8 @@ class FuelReceiptResponse(FuelReceiptCreate):
     verified_by: Optional[uuid.UUID]
     created_at: datetime
     updated_at: datetime
+    indent_id: Optional[uuid.UUID] = None
+    loading_id: Optional[uuid.UUID] = None
     model_config = ConfigDict(from_attributes=True)
 
 

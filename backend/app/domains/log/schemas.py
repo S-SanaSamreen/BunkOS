@@ -13,7 +13,117 @@ import uuid
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.domains.log.models import LoadingStatus, TripStatus, TransferOutcome
+from app.domains.log.models import LoadingStatus, TripStatus, TransferOutcome, FreightInvoiceStatus
+
+# ---------------------------------------------------------------------------
+# Fleet Registry schemas
+# ---------------------------------------------------------------------------
+
+class TransporterCreate(BaseModel):
+    name: str = Field(..., max_length=255)
+    code: str = Field(..., max_length=50)
+    contact_name: Optional[str] = None
+    contact_phone: Optional[str] = None
+
+class TransporterRead(TransporterCreate):
+    id: uuid.UUID
+    tenant_id: uuid.UUID
+    is_active: bool
+    created_at: Optional[datetime] = None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TankTruckCreate(BaseModel):
+    transporter_id: uuid.UUID
+    registration_number: str = Field(..., max_length=30)
+    capacity_kl: float
+    compartments: int = 1
+
+class TankTruckRead(TankTruckCreate):
+    id: uuid.UUID
+    tenant_id: uuid.UUID
+    is_active: bool
+    created_at: Optional[datetime] = None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DriverCreate(BaseModel):
+    transporter_id: uuid.UUID
+    full_name: str = Field(..., max_length=100)
+    license_number: str = Field(..., max_length=50)
+    license_expiry: Optional[datetime] = None
+
+class DriverRead(DriverCreate):
+    id: uuid.UUID
+    tenant_id: uuid.UUID
+    is_active: bool
+    created_at: Optional[datetime] = None
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ---------------------------------------------------------------------------
+# Trip assignment
+# ---------------------------------------------------------------------------
+
+class TripAssignFleet(BaseModel):
+    truck_id: uuid.UUID
+    driver_id: uuid.UUID
+
+
+# ---------------------------------------------------------------------------
+# Proof of Delivery
+# ---------------------------------------------------------------------------
+
+class ProofOfDeliveryCreate(BaseModel):
+    trip_id: uuid.UUID
+    dip_reading_kl: float
+    acknowledged_by: uuid.UUID
+    acknowledged_at: datetime
+    seal_verified: bool = True
+    seal_mismatch_notes: Optional[str] = None
+
+class ProofOfDeliveryRead(ProofOfDeliveryCreate):
+    id: uuid.UUID
+    tenant_id: uuid.UUID
+    created_at: Optional[datetime] = None
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ---------------------------------------------------------------------------
+# Freight
+# ---------------------------------------------------------------------------
+
+class FreightRateCreate(BaseModel):
+    transporter_id: uuid.UUID
+    origin_node_id: Optional[uuid.UUID] = None
+    destination_node_id: Optional[uuid.UUID] = None
+    rate_per_kl: float
+    currency: str = "INR"
+    effective_from: datetime
+    effective_to: Optional[datetime] = None
+
+class FreightRateRead(FreightRateCreate):
+    id: uuid.UUID
+    tenant_id: uuid.UUID
+    created_at: Optional[datetime] = None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class FreightInvoiceCreate(BaseModel):
+    transporter_id: uuid.UUID
+    invoice_number: str = Field(..., max_length=50)
+    period_from: datetime
+    period_to: datetime
+    total_kl: float
+    amount: float
+    currency: str = "INR"
+
+class FreightInvoiceRead(FreightInvoiceCreate):
+    id: uuid.UUID
+    tenant_id: uuid.UUID
+    status: FreightInvoiceStatus
+    created_at: Optional[datetime] = None
+    model_config = ConfigDict(from_attributes=True)
 
 # ---------------------------------------------------------------------------
 # Terminal Loading schemas
@@ -70,6 +180,8 @@ class TripOrderCreate(TripOrderBase):
 class TripOrderRead(TripOrderBase):
     id: uuid.UUID
     tenant_id: uuid.UUID
+    truck_id: Optional[uuid.UUID] = None
+    driver_id: Optional[uuid.UUID] = None
     dispatched_qty_kl: Optional[float] = None
     actual_departure: Optional[datetime] = None
     actual_arrival: Optional[datetime] = None

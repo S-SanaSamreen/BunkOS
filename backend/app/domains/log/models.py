@@ -17,6 +17,7 @@ from sqlalchemy import (
     DateTime,
     Enum,
     ForeignKey,
+    Integer,
     Numeric,
     String,
     Text,
@@ -31,6 +32,11 @@ from app.db.base import Base
 # ---------------------------------------------------------------------------
 # Enumerations
 # ---------------------------------------------------------------------------
+
+class FreightInvoiceStatus(str, enum.Enum):
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    PAID = "PAID"
 
 class TripStatus(str, enum.Enum):
     PLANNED = "PLANNED"
@@ -89,6 +95,62 @@ class TerminalLoading(Base):
 
 
 # ---------------------------------------------------------------------------
+# Fleet Registry
+# ---------------------------------------------------------------------------
+
+class Transporter(Base):
+    """S3-T1 — Transporter company registry."""
+    __tablename__ = "transporters"
+    __table_args__ = (
+        UniqueConstraint("code", "tenant_id", name="uq_transporter_code_tenant"),
+    )
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    name = Column(String(255), nullable=False)
+    code = Column(String(50), nullable=False)
+    contact_name = Column(String(100), nullable=True)
+    contact_phone = Column(String(30), nullable=True)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=datetime.utcnow)
+    trucks = relationship("TankTruck", back_populates="transporter")
+    drivers = relationship("Driver", back_populates="transporter")
+
+
+class TankTruck(Base):
+    """S3-T1 — Vehicle registry."""
+    __tablename__ = "tank_trucks"
+    __table_args__ = (
+        UniqueConstraint("registration_number", "tenant_id", name="uq_truck_reg_tenant"),
+    )
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    transporter_id = Column(UUID(as_uuid=True), ForeignKey("transporters.id", ondelete="RESTRICT"), nullable=False)
+    registration_number = Column(String(30), nullable=False)
+    capacity_kl = Column(Numeric(10, 4), nullable=False)
+    compartments = Column(Integer, nullable=False, default=1)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=datetime.utcnow)
+    transporter = relationship("Transporter", back_populates="trucks")
+
+
+class Driver(Base):
+    """S3-T1 — Driver registry."""
+    __tablename__ = "drivers"
+    __table_args__ = (
+        UniqueConstraint("license_number", "tenant_id", name="uq_driver_license_tenant"),
+    )
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    transporter_id = Column(UUID(as_uuid=True), ForeignKey("transporters.id", ondelete="RESTRICT"), nullable=False)
+    full_name = Column(String(100), nullable=False)
+    license_number = Column(String(50), nullable=False)
+    license_expiry = Column(DateTime(timezone=True), nullable=True)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=datetime.utcnow)
+    transporter = relationship("Transporter", back_populates="drivers")
+
+
+# ---------------------------------------------------------------------------
 # TankerTripOrder
 # ---------------------------------------------------------------------------
 
@@ -105,6 +167,8 @@ class TankerTripOrder(Base):
     trip_number = Column(String(50), nullable=False)
     loading_id = Column(UUID(as_uuid=True), ForeignKey("terminal_loadings.id"), nullable=False)
     destination_node_id = Column(UUID(as_uuid=True), nullable=False)
+    truck_id = Column(UUID(as_uuid=True), ForeignKey("tank_trucks.id", ondelete="SET NULL"), nullable=True)
+    driver_id = Column(UUID(as_uuid=True), ForeignKey("drivers.id", ondelete="SET NULL"), nullable=True)
     # Planned vs actual quantities
     planned_qty_kl = Column(Numeric(12, 4), nullable=False)
     dispatched_qty_kl = Column(Numeric(12, 4), nullable=True)
@@ -124,6 +188,7 @@ class TankerTripOrder(Base):
     # Relationships
     terminal_loading = relationship("TerminalLoading", back_populates="trip_orders")
     custody_records = relationship("CustodyTransferRecord", back_populates="trip_order")
+    proof_of_delivery = relationship("ProofOfDelivery", back_populates="trip", uselist=False)
 
 
 # ---------------------------------------------------------------------------
@@ -189,3 +254,60 @@ class TransitLossRecord(Base):
 
     # Relationships
     custody_record = relationship("CustodyTransferRecord", back_populates="transit_loss")
+
+
+# ---------------------------------------------------------------------------
+# Proof of Delivery
+# ---------------------------------------------------------------------------
+
+class ProofOfDelivery(Base):
+    """S3-T4 — POD required before trip close (LOG-05)."""
+    __tablename__ = "proof_of_deliveries"
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    trip_id = Column(UUID(as_uuid=True), ForeignKey("tanker_trip_orders.id", ondelete="RESTRICT"), nullable=False, unique=True)
+    dip_reading_kl = Column(Numeric(14, 4), nullable=False)
+    acknowledged_by = Column(UUID(as_uuid=True), nullable=False)
+    acknowledged_at = Column(DateTime(timezone=True), nullable=False)
+    seal_verified = Column(Boolean, nullable=False, default=True)
+    seal_mismatch_notes = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=datetime.utcnow)
+    trip = relationship("TankerTripOrder", back_populates="proof_of_delivery")
+
+
+# ---------------------------------------------------------------------------
+# Freight Rates & Invoices
+# ---------------------------------------------------------------------------
+
+class FreightRate(Base):
+    """S3-T5 — Per-transporter rate card."""
+    __tablename__ = "freight_rates"
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    transporter_id = Column(UUID(as_uuid=True), ForeignKey("transporters.id", ondelete="RESTRICT"), nullable=False)
+    origin_node_id = Column(UUID(as_uuid=True), nullable=True)
+    destination_node_id = Column(UUID(as_uuid=True), nullable=True)
+    rate_per_kl = Column(Numeric(12, 4), nullable=False)
+    currency = Column(String(3), nullable=False, default="INR")
+    effective_from = Column(DateTime(timezone=True), nullable=False)
+    effective_to = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=datetime.utcnow)
+
+
+class FreightInvoice(Base):
+    """S3-T5 — Transporter invoice for a billing period."""
+    __tablename__ = "freight_invoices"
+    __table_args__ = (
+        UniqueConstraint("invoice_number", "tenant_id", name="uq_freight_invoice_tenant"),
+    )
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    transporter_id = Column(UUID(as_uuid=True), ForeignKey("transporters.id", ondelete="RESTRICT"), nullable=False)
+    invoice_number = Column(String(50), nullable=False)
+    period_from = Column(DateTime(timezone=True), nullable=False)
+    period_to = Column(DateTime(timezone=True), nullable=False)
+    total_kl = Column(Numeric(14, 4), nullable=False)
+    amount = Column(Numeric(14, 4), nullable=False)
+    currency = Column(String(3), nullable=False, default="INR")
+    status = Column(Enum(FreightInvoiceStatus), nullable=False, default=FreightInvoiceStatus.PENDING)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=datetime.utcnow)

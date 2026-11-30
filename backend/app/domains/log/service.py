@@ -22,6 +22,13 @@ from app.domains.log.models import (
     LoadingStatus,
     TripStatus,
     TransferOutcome,
+    Transporter,
+    TankTruck,
+    Driver,
+    ProofOfDelivery,
+    FreightRate,
+    FreightInvoice,
+    FreightInvoiceStatus,
 )
 from app.domains.log.schemas import (
     TerminalLoadingCreate,
@@ -30,6 +37,13 @@ from app.domains.log.schemas import (
     TripStatusUpdate,
     CustodyTransferCreate,
     TransitLossUpdate,
+    TransporterCreate,
+    TankTruckCreate,
+    DriverCreate,
+    TripAssignFleet,
+    ProofOfDeliveryCreate,
+    FreightRateCreate,
+    FreightInvoiceCreate,
 )
 
 
@@ -283,3 +297,143 @@ async def update_investigation_notes(
     loss.investigation_notes = payload.investigation_notes
     await db.flush()
     return loss
+
+
+# ---------------------------------------------------------------------------
+# Fleet Registry
+# ---------------------------------------------------------------------------
+
+async def list_transporters(db: AsyncSession, tenant_id: uuid.UUID) -> List[Transporter]:
+    res = await db.execute(select(Transporter).where(Transporter.tenant_id == tenant_id).order_by(Transporter.name))
+    return list(res.scalars().all())
+
+
+async def create_transporter(db: AsyncSession, tenant_id: uuid.UUID, payload: TransporterCreate) -> Transporter:
+    obj = Transporter(id=uuid.uuid4(), tenant_id=tenant_id, **payload.model_dump(), created_at=datetime.now(timezone.utc))
+    db.add(obj)
+    await db.flush()
+    return obj
+
+
+async def list_trucks(db: AsyncSession, tenant_id: uuid.UUID) -> List[TankTruck]:
+    res = await db.execute(select(TankTruck).where(TankTruck.tenant_id == tenant_id).order_by(TankTruck.registration_number))
+    return list(res.scalars().all())
+
+
+async def create_truck(db: AsyncSession, tenant_id: uuid.UUID, payload: TankTruckCreate) -> TankTruck:
+    transporter = await db.get(Transporter, payload.transporter_id)
+    if not transporter or transporter.tenant_id != tenant_id:
+        raise ValueError("Transporter not found")
+    obj = TankTruck(id=uuid.uuid4(), tenant_id=tenant_id, **payload.model_dump(), created_at=datetime.now(timezone.utc))
+    db.add(obj)
+    await db.flush()
+    return obj
+
+
+async def list_drivers(db: AsyncSession, tenant_id: uuid.UUID) -> List[Driver]:
+    res = await db.execute(select(Driver).where(Driver.tenant_id == tenant_id).order_by(Driver.full_name))
+    return list(res.scalars().all())
+
+
+async def create_driver(db: AsyncSession, tenant_id: uuid.UUID, payload: DriverCreate) -> Driver:
+    transporter = await db.get(Transporter, payload.transporter_id)
+    if not transporter or transporter.tenant_id != tenant_id:
+        raise ValueError("Transporter not found")
+    obj = Driver(id=uuid.uuid4(), tenant_id=tenant_id, **payload.model_dump(), created_at=datetime.now(timezone.utc))
+    db.add(obj)
+    await db.flush()
+    return obj
+
+
+# ---------------------------------------------------------------------------
+# Vehicle/Driver assignment on trips (S3-T2)
+# ---------------------------------------------------------------------------
+
+async def assign_fleet_to_trip(
+    db: AsyncSession, tenant_id: uuid.UUID, trip_id: uuid.UUID, payload: TripAssignFleet
+) -> TankerTripOrder:
+    trip = await db.get(TankerTripOrder, trip_id)
+    if not trip:
+        raise ValueError("Trip not found")
+    _ensure_tenant(trip, tenant_id)
+    truck = await db.get(TankTruck, payload.truck_id)
+    if not truck or truck.tenant_id != tenant_id or not truck.is_active:
+        raise ValueError("Truck not found or inactive")
+    driver = await db.get(Driver, payload.driver_id)
+    if not driver or driver.tenant_id != tenant_id or not driver.is_active:
+        raise ValueError("Driver not found or inactive")
+    trip.truck_id = payload.truck_id
+    trip.driver_id = payload.driver_id
+    trip.updated_at = datetime.now(timezone.utc)
+    await db.flush()
+    return trip
+
+
+# ---------------------------------------------------------------------------
+# Proof of Delivery (S3-T4)
+# ---------------------------------------------------------------------------
+
+async def create_pod(
+    db: AsyncSession, tenant_id: uuid.UUID, payload: ProofOfDeliveryCreate
+) -> ProofOfDelivery:
+    trip = await db.get(TankerTripOrder, payload.trip_id)
+    if not trip:
+        raise ValueError("Trip not found")
+    _ensure_tenant(trip, tenant_id)
+    if payload.seal_verified is False and not payload.seal_mismatch_notes:
+        raise ValueError("seal_mismatch_notes required when seal_verified is False")
+    pod = ProofOfDelivery(
+        id=uuid.uuid4(), tenant_id=tenant_id,
+        **payload.model_dump(),
+        created_at=datetime.now(timezone.utc),
+    )
+    db.add(pod)
+    trip.status = TripStatus.DELIVERED
+    trip.actual_arrival = payload.acknowledged_at
+    trip.updated_at = datetime.now(timezone.utc)
+    await db.flush()
+    return pod
+
+
+# ---------------------------------------------------------------------------
+# Freight Rates & Invoices (S3-T5)
+# ---------------------------------------------------------------------------
+
+async def list_freight_rates(db: AsyncSession, tenant_id: uuid.UUID) -> List[FreightRate]:
+    res = await db.execute(select(FreightRate).where(FreightRate.tenant_id == tenant_id))
+    return list(res.scalars().all())
+
+
+async def create_freight_rate(db: AsyncSession, tenant_id: uuid.UUID, payload: FreightRateCreate) -> FreightRate:
+    obj = FreightRate(id=uuid.uuid4(), tenant_id=tenant_id, **payload.model_dump(), created_at=datetime.now(timezone.utc))
+    db.add(obj)
+    await db.flush()
+    return obj
+
+
+async def list_freight_invoices(db: AsyncSession, tenant_id: uuid.UUID) -> List[FreightInvoice]:
+    res = await db.execute(select(FreightInvoice).where(FreightInvoice.tenant_id == tenant_id).order_by(FreightInvoice.created_at.desc()))
+    return list(res.scalars().all())
+
+
+async def create_freight_invoice(db: AsyncSession, tenant_id: uuid.UUID, payload: FreightInvoiceCreate) -> FreightInvoice:
+    obj = FreightInvoice(
+        id=uuid.uuid4(), tenant_id=tenant_id,
+        status=FreightInvoiceStatus.PENDING,
+        **payload.model_dump(),
+        created_at=datetime.now(timezone.utc),
+    )
+    db.add(obj)
+    await db.flush()
+    return obj
+
+
+async def approve_freight_invoice(db: AsyncSession, tenant_id: uuid.UUID, invoice_id: uuid.UUID) -> FreightInvoice:
+    inv = await db.get(FreightInvoice, invoice_id)
+    if not inv or inv.tenant_id != tenant_id:
+        raise ValueError("Invoice not found")
+    if inv.status != FreightInvoiceStatus.PENDING:
+        raise ValueError("Only PENDING invoices can be approved")
+    inv.status = FreightInvoiceStatus.APPROVED
+    await db.flush()
+    return inv
