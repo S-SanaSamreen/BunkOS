@@ -526,6 +526,29 @@ export const api = {
     forwardTrace: (token: string, cargoId: string) =>
       request<BatchGenealogyLinkResponse[]>(`/refinery/genealogy/forward/${cargoId}`, { token }),
   },
+
+  analytics: {
+    getLossSummary: (token: string, days = 30) =>
+      request<Record<string, unknown>>(`/analytics/loss-summary?days=${days}`, { token }),
+    getLossOutliers: (token: string) =>
+      request<Record<string, unknown>>("/analytics/loss-outliers", { token }),
+    getMeterAnomalies: (token: string) =>
+      request<Record<string, unknown>>("/analytics/meter-anomalies", { token }),
+    getDemandForecast: (token: string, node_id?: string) =>
+      request<Record<string, unknown>>(`/analytics/demand-forecast${node_id ? `?node_id=${node_id}` : ""}`, { token }),
+    getMargins: (token: string) =>
+      request<Record<string, unknown>>("/analytics/margins", { token }),
+    getScorecards: (token: string) =>
+      request<Record<string, unknown>>("/analytics/scorecards", { token }),
+    getScorecard: (token: string, partnerId: string) =>
+      request<Record<string, unknown>>(`/analytics/scorecards/${partnerId}`, { token }),
+    nlQuery: (token: string, question: string) =>
+      request<Record<string, unknown>>("/analytics/query", { method: "POST", body: JSON.stringify({ question }), token }),
+    listReports: (token: string) =>
+      request<Record<string, unknown>>("/analytics/reports", { token }),
+    runReport: (token: string, report_name: string, params: Record<string, unknown> = {}, format = "json") =>
+      request<Record<string, unknown>>("/analytics/reports/run", { method: "POST", body: JSON.stringify({ report_name, params, format }), token }),
+  },
 };
 
 // ── Station Types ──────────────────────────────────────────────────
@@ -1344,3 +1367,32 @@ export interface BatchGenealogyLinkResponse {
   hold_raised_at?: string;
   created_at: string;
 }
+
+// ── Phase 6: Intelligence & Analytics ──────────────────────────────
+// (analytics client is appended to the api object via module augmentation below)
+
+export const analyticsApi = {
+  getLossSummary: (token: string, days = 30) =>
+    fetch(`${BASE}/analytics/loss-summary?days=${days}`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
+  getLossOutliers: (token: string) =>
+    fetch(`${BASE}/analytics/loss-outliers`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
+  getMeterAnomalies: (token: string) =>
+    fetch(`${BASE}/analytics/meter-anomalies`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
+  getDemandForecast: (token: string, node_id?: string) =>
+    fetch(`${BASE}/analytics/demand-forecast${node_id ? `?node_id=${node_id}` : ""}`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
+  getMargins: (token: string) =>
+    fetch(`${BASE}/analytics/margins`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
+  getScorecards: (token: string) =>
+    fetch(`${BASE}/analytics/scorecards`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
+  getScorecard: (token: string, partnerId: string) =>
+    fetch(`${BASE}/analytics/scorecards/${partnerId}`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
+  nlQuery: (token: string, question: string) =>
+    fetch(`${BASE}/analytics/query`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ question }) }).then((r) => r.json()),
+  listReports: (token: string) =>
+    fetch(`${BASE}/analytics/reports`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
+  runReport: (token: string, report_name: string, params: Record<string, unknown> = {}, format = "json") =>
+    fetch(`${BASE}/analytics/reports/run`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ report_name, params, format }) }).then((r) => r.json()),
+};
+
+// Attach analytics to the api object at runtime
+(api as unknown as Record<string, unknown>)["analytics"] = analyticsApi;

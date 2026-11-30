@@ -15,19 +15,26 @@
 | **Phase 3** | **Commercial Operations** | B2B Fleet, Cards, Bulk Contracts, Portal | `8dab722` | **4 / 4** | **COMPLETE & ACCEPTED** |
 | **Phase 4** | **Supply & Logistics** | Tasks 4.1+ (Terminals, Loadings, Trips, Custody, Transit Loss) | Pending | **5 / 5** | **COMPLETE & ACCEPTED** |
 | **Phase 5** | **Refinery & Trade** | CRD, REF, TRD, TRC (Cargoes, Runs, Batches, Deals, Customs, Genealogy) | Pending | **7 / 7** | **COMPLETE & ACCEPTED** |
-| **Phase 6** | **Intelligence** | ANL-02 to ANL-08 | Pending | — | READY TO START |
+| **Phase 6** | **Intelligence** | ANL-02 to ANL-08 (Loss Analytics, Anomalies, Forecast, Margins, Scorecards, NL Query, Report Builder) | Pending | **9 / 9** | **COMPLETE & ACCEPTED** |
 
 ---
 
 ## Cumulative Verification Matrix
 
-* **Total Automated Tests:** 95 / 95 passing (100%)
+* **Total Automated Tests:** 104 / 104 passing (100%)
   * Phase 0 Platform Foundation: 45 tests
   * Phase 1 Retail Station Operations: 15 tests
   * Phase 2 Distribution Network & APIs: 19 tests
   * Phase 3 Commercial Operations & Enterprise APIs: 4 tests
   * Phase 4 Supply & Logistics: 5 tests
   * Phase 5 Refinery & Trade: 7 tests
+  * Phase 6 Intelligence: 9 tests
 * **PostgreSQL Migrations:** Head at `0017b_fix_blend_pct`
-* **Frontend Workspaces:** Next.js 16 production build verified with 0 errors across all 10 routes (`/control`, `/enterprise`, `/network`, `/station`, `/customer`, `/logistics`, `/refinery`)
+* **Frontend Workspaces:** Next.js 16 production build verified with 0 errors across all 11 routes (`/control`, `/enterprise`, `/network`, `/station`, `/customer`, `/logistics`, `/refinery`, `/intelligence`)
 * **Row-Level Security:** Enforced on all tenant tables using unprivileged `bunkos_app` (`NOSUPERUSER`, `NOBYPASSRLS`)
+
+---
+
+## Programme Complete
+
+All 7 phases (0–6) are delivered and accepted. BunkOS is fully implemented.
